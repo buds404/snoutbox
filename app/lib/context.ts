@@ -11,6 +11,19 @@ declare global {
   interface HydrogenCustomCartFragment extends CartApiQueryFragment {}
 }
 
+/**
+ * Opens the Cache API store Hydrogen uses for sub-request caching. Oxygen
+ * provides it; some edge runtimes do not, and Hydrogen then skips caching.
+ */
+async function openCache(): Promise<Cache | undefined> {
+  if (typeof caches === 'undefined') return undefined;
+  try {
+    return await caches.open('hydrogen');
+  } catch {
+    return undefined;
+  }
+}
+
 /** Builds the Hydrogen context for each request. */
 export async function createHydrogenRouterContext(
   request: Request,
@@ -23,7 +36,7 @@ export async function createHydrogenRouterContext(
 
   const waitUntil = executionContext.waitUntil.bind(executionContext);
   const [cache, session] = await Promise.all([
-    caches.open('hydrogen'),
+    openCache(),
     AppSession.init(request, [env.SESSION_SECRET]),
   ]);
 

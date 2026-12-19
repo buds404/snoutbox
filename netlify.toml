@@ -1,0 +1,15 @@
+# Free public hosting on Netlify. The storefront runs as an edge function;
+# see netlify/edge-functions/storefront.js and README "Deploy to Netlify".
+[build]
+  command = "npm run build"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Vite fingerprints everything under /assets, so it can be cached for a year.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+    X-Content-Type-Options = "nosniff"
