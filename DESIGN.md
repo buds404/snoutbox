@@ -1,54 +1,34 @@
-# Design
+# Snoutbox design
 
-The Snoutbox storefront is a pet show ring. Every pet wins a rosette, and the box is the prize.
-The rosette is also the box summary: its centre shows the live price and its tails show the box
-and the delivery interval. Works the same for dog and cat boxes (cat rosettes are green and gold).
+Photographs carry the page. Type stays black on white, and one green marks every action, so the
+pets and the price are what you notice.
 
 ## Colour
 
-Committed strategy: royal rosette blue carries the hero, builder and final step; satin red, gold
-and turf green carry single bands; white catalogue sheets carry lists.
-
 | Token | Value | Use |
 |---|---|---|
-| `--blue` | `#1d3a9e` | Page drench: header, hero, builder, final step |
-| `--blue-ink` | `#0d1c52` | Footer |
-| `--red` | `#d6262f` | Selected ribbon tags, ticks, "What we don't send" band, dog rosette middle ring |
-| `--gold` | `#f3b62b` | Primary ribbon button, rosette centre, header rule, focus ring on blue |
-| `--turf` | `#1e7a45` | Hero turf strip, refill band, cat rosette outer ring |
-| `--sheet` | `#ffffff` | Catalogue sheets and white sections |
-| `--ink` | `#111a3a` | Text on light, rules |
-| `--muted` | `#47506e` | Secondary text on white (7.6:1) |
-| `--on-blue-muted` | `#c9d4ff` | Secondary text on blue (8.3:1) |
-| `--kraft*` | `#c99a5e` / `#e0b880` / `#9c7039` | The box itself |
+| `--ink` | `#111111` | Text, selected options, footer |
+| `--paper` | `#ffffff` | Page |
+| `--soft` | `#f4f3ef` | The builder band |
+| `--line` | `#e2e1dc` | Borders and rules |
+| `--green` | `#17804a` | Buttons, ticks, the selected pet, savings |
+| `--muted` | `#5b5b57` | Secondary text |
 
 ## Type
 
-- **Alfa Slab One** (display, 400 only): headlines, legends, prices, ribbon buttons, rosette text.
-  Reads like show-printed ribbon type. Sentence case, tracking -0.01em, line-height 1.02.
-- **Familjen Grotesk** (reading, 400 to 700): body, item names, controls. 17px base, 1.55.
+Schibsted Grotesk at 400, 500, 700 and 800. Headlines are 800 with tight tracking; body is 400 at
+17px with a 1.55 line height.
 
-Both self-hosted from `app/assets/fonts/` under the SIL OFL.
+## Photographs
 
-## Components
+Real dogs and cats in daylight. The hero shows a dog and a cat together because the store serves
+both. Every photograph is CC0 and listed in `app/lib/photos.ts`; replace them with the brand's own
+shoot when there is one.
 
-- **Ribbon button** (`.ribbon-button`): gold satin tag with a swallowtail cut on the trailing end
-  (`clip-path`, five points). Hover lengthens the tail. Disabled turns grey.
-- **Ribbon tag radio** (`.pill`): the same cut, pale until chosen, red when chosen.
-- **Catalogue list**: 4px ink rule on top, 1.5px ink rule between entries, no cards.
-- **Tick** (`.item-check`): round, red when chosen.
-- **Rosette** (`Rosette` in `app/components/art.tsx`): three pleated satin rings, gold centre with
-  a pet silhouette or a price, two notched tails with vertical labels.
-- **Box** (`BoxScene`): kraft box; items rise out of it when chosen and drop back in when removed.
+## Flow
 
-## Motion
-
-One authored moment: when the box changes, the builder's rosette swings back to rest (head settles
-from -24deg, tails swing like ribbon on a pin). Items pack and unpack with an expo ease-out.
-The hero rosette pins on once at load. Everything is off under `prefers-reduced-motion`.
-
-## Layout
-
-Bands run full width. Sections alternate blue, white, turf, blue, white, red, white, blue to pace the
-scroll. Text sections use a 4:8 split with the heading on the left and the catalogue list on the
-right; on phones every split stacks.
+1. The hero offers a dog box and a cat box.
+2. "What can go in" lists every item with its price, per pet.
+3. The builder asks three questions in order (who it's for, what goes in, how often) while the
+   summary beside it keeps the price and Add to cart in view.
+4. The cart lists each box with its lines, saving and total.

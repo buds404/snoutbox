@@ -1,9 +1,17 @@
 import {useFetcher} from 'react-router';
-import {SIZE_LABELS, boxName, formatCents, variantFor, type BoxSelection, type PricedBox} from '~/lib/box';
+import {
+  SIZE_LABELS,
+  boxName,
+  formatCents,
+  variantFor,
+  type BoxSelection,
+  type PricedBox,
+} from '~/lib/box';
 import type {Catalog, DogSize, Pet} from '~/lib/catalog/types';
+import {PHOTOS} from '~/lib/photos';
 import type {CartActionData} from '~/routes/cart';
 import {AddBoxStatus} from './AddBoxStatus';
-import {BoxScene, ItemShape, Rosette} from './art';
+import {Photo} from './Photo';
 
 interface Props {
   catalog: Catalog;
@@ -12,13 +20,20 @@ interface Props {
   onChange: (next: BoxSelection) => void;
 }
 
+const PET_PICKS = [
+  {pet: 'dog', label: 'Dog', photo: PHOTOS.dogPick},
+  {pet: 'cat', label: 'Cat', photo: PHOTOS.catPick},
+] as const;
+
 /**
- * The box builder. A plain form that posts to /cart, so it still works
- * before JavaScript loads; with JavaScript the preview and total update live.
+ * The box builder: who it's for, what goes in, how often. A plain form that
+ * posts to /cart, so it works before JavaScript loads; with JavaScript the
+ * summary updates as you choose.
  */
 export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
   const fetcher = useFetcher<CartActionData>({key: 'add-box-builder'});
   const petItems = catalog.items.filter((i) => i.pet === selection.pet);
+  const busy = fetcher.state !== 'idle';
 
   const setPet = (pet: Pet) => {
     if (pet === selection.pet) return;
@@ -40,140 +55,148 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
     });
   };
 
-  const empty = selection.items.length === 0;
-
   return (
     <fetcher.Form method="post" action="/cart" className="builder">
       <input type="hidden" name="intent" value="add" />
 
-      <div className="builder-controls">
-        <fieldset className="choice-row">
-          <legend>Who is it for?</legend>
-          {(['dog', 'cat'] as const).map((pet) => (
-            <label key={pet} className="pill">
-              <input
-                type="radio"
-                name="pet"
-                value={pet}
-                checked={selection.pet === pet}
-                onChange={() => setPet(pet)}
-              />
-              <span>{pet === 'dog' ? 'Dog' : 'Cat'}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        {selection.pet === 'dog' && (
-          <fieldset className="choice-row">
-            <legend>How big is your dog?</legend>
-            {(Object.keys(SIZE_LABELS) as DogSize[]).map((size) => (
-              <label key={size} className="pill">
+      <div className="steps">
+        <fieldset className="step">
+          <legend>
+            <span className="step-n" aria-hidden="true">1</span> Who is it for?
+          </legend>
+          <div className="pet-picks">
+            {PET_PICKS.map(({pet, label, photo}) => (
+              <label key={pet} className="pet-pick">
                 <input
                   type="radio"
-                  name="size"
-                  value={size}
-                  checked={selection.size === size}
-                  onChange={() => onChange({...selection, size})}
+                  name="pet"
+                  value={pet}
+                  checked={selection.pet === pet}
+                  onChange={() => setPet(pet)}
                 />
-                <span>{SIZE_LABELS[size]}</span>
+                <Photo photo={photo} />
+                <span className="pet-pick-label">{label}</span>
               </label>
             ))}
-          </fieldset>
-        )}
-
-        <fieldset className="item-list">
-          <legend>What goes in the box?</legend>
-          {petItems.map((item) => {
-            const variant = variantFor(item, selection.size);
-            if (!variant) return null;
-            return (
-              <label key={item.handle} className="item-option">
-                <input
-                  type="checkbox"
-                  name="item"
-                  value={item.handle}
-                  checked={selection.items.includes(item.handle)}
-                  onChange={(e) => toggleItem(item.handle, e.currentTarget.checked)}
-                />
-                <svg viewBox="0 0 20 20" aria-hidden="true" className="item-check">
-                  <path d="M4 10.5l4 4 8-9" />
-                </svg>
-                <svg viewBox="0 0 100 130" aria-hidden="true" className="item-thumb">
-                  <ItemShape art={item.art} />
-                </svg>
-                <span className="item-text">
-                  <span className="item-title">{item.title}</span>
-                  <span className="item-detail">{variant.detail}</span>
-                </span>
-                <span className="item-price">{formatCents(Math.round(Number(variant.price.amount) * 100))}</span>
-              </label>
-            );
-          })}
+          </div>
+          {selection.pet === 'dog' && (
+            <div className="sizes" role="group" aria-labelledby="size-label">
+              <span id="size-label">Size</span>
+              {(Object.keys(SIZE_LABELS) as DogSize[]).map((size) => (
+                <label key={size} className="seg">
+                  <input
+                    type="radio"
+                    name="size"
+                    value={size}
+                    checked={selection.size === size}
+                    onChange={() => onChange({...selection, size})}
+                  />
+                  <span>{SIZE_LABELS[size]}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </fieldset>
 
-        <fieldset className="choice-row">
-          <legend>How often?</legend>
-          {catalog.plans.map((plan) => (
-            <label key={plan.id} className="pill">
-              <input
-                type="radio"
-                name="plan"
-                value={plan.id}
-                checked={selection.planId === plan.id}
-                onChange={() => onChange({...selection, planId: plan.id})}
-              />
-              <span>{plan.name}</span>
-            </label>
-          ))}
+        <fieldset className="step">
+          <legend>
+            <span className="step-n" aria-hidden="true">2</span> What goes in?
+          </legend>
+          <div className="items">
+            {petItems.map((item) => {
+              const variant = variantFor(item, selection.size);
+              if (!variant) return null;
+              return (
+                <label key={item.handle} className="item">
+                  <input
+                    type="checkbox"
+                    name="item"
+                    value={item.handle}
+                    checked={selection.items.includes(item.handle)}
+                    onChange={(e) => toggleItem(item.handle, e.currentTarget.checked)}
+                  />
+                  <span className="tick" aria-hidden="true">
+                    <svg viewBox="0 0 20 20">
+                      <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+                    </svg>
+                  </span>
+                  <span className="item-text">
+                    <span className="item-title">{item.title}</span>
+                    <span className="item-detail">
+                      {variant.detail}. {item.detail}.
+                    </span>
+                  </span>
+                  <span className="item-price">
+                    {formatCents(Math.round(Number(variant.price.amount) * 100))}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <fieldset className="step">
+          <legend>
+            <span className="step-n" aria-hidden="true">3</span> How often?
+          </legend>
+          <div className="plans">
+            {catalog.plans.map((plan) => (
+              <label key={plan.id} className="seg">
+                <input
+                  type="radio"
+                  name="plan"
+                  value={plan.id}
+                  checked={selection.planId === plan.id}
+                  onChange={() => onChange({...selection, planId: plan.id})}
+                />
+                <span>{plan.name}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       </div>
 
-      <div className="builder-preview">
-        <div className="preview-stage">
-          <BoxScene
-            label={`Preview of your box with ${selection.items.length} of ${petItems.length} items`}
-            slots={petItems.map((item) => ({
-              key: item.handle,
-              art: item.art,
-              shown: selection.items.includes(item.handle),
-            }))}
-          />
-          <Rosette
-            key={`${selection.pet}-${selection.size}-${selection.planId}-${selection.items.length}`}
-            className="preview-rosette"
-            pet={selection.pet}
-            price={priced ? formatCents(priced.totalCents) : '—'}
-            tails={[boxName(selection).replace(' box', ''), priced ? priced.plan.name : 'Pick items']}
-          />
-        </div>
-
-        <div className="summary" aria-live="polite">
+      <aside className="summary" aria-label="Your box">
+        <p className="summary-kicker">Your box</p>
+        <p className="summary-name">{boxName(selection)}</p>
+        <div aria-live="polite">
           {priced ? (
-            <p>
-              <strong>
-                {boxName(selection)}, {formatCents(priced.totalCents)} per box.
-              </strong>{' '}
-              Arrives {priced.plan.name.toLowerCase()}, about {formatCents(priced.perMonthCents)} a
-              month. The price includes {priced.plan.discountPercent}% off for subscribing.
-            </p>
+            <>
+              <ul className="summary-lines">
+                {priced.lines.map(({item}) => (
+                  <li key={item.handle}>{item.title}</li>
+                ))}
+              </ul>
+              <p className="summary-plan">
+                {priced.plan.name}. Skip or pause whenever you like.
+              </p>
+              <p className="summary-price">
+                <strong>{formatCents(priced.totalCents)}</strong>
+                <s aria-label={`was ${formatCents(priced.subtotalCents)}`}>
+                  {formatCents(priced.subtotalCents)}
+                </s>
+                <span>per box</span>
+              </p>
+              <p className="summary-save">
+                Includes {priced.plan.discountPercent}% off for subscribing. About{' '}
+                {formatCents(priced.perMonthCents)} a month.
+              </p>
+            </>
           ) : (
-            <p>
-              <strong>Your box is empty.</strong> Tick at least one item.
-            </p>
+            <p className="summary-empty">Your box is empty. Tick at least one item.</p>
           )}
-          <p className="sample-note">Sample prices for a concept store.</p>
         </div>
-
         <button
           type="submit"
-          className="ribbon-button"
-          disabled={empty || fetcher.state !== 'idle'}
-          aria-busy={fetcher.state !== 'idle' || undefined}
+          className="button button-main"
+          disabled={!priced || busy}
+          aria-busy={busy || undefined}
         >
-          {fetcher.state !== 'idle' ? 'Adding…' : 'Add box to cart'}
+          {busy ? 'Adding…' : 'Add box to cart'}
         </button>
         <AddBoxStatus state={fetcher.state} data={fetcher.data} />
-      </div>
+        <p className="sample-note">Sample prices for a concept store.</p>
+      </aside>
     </fetcher.Form>
   );
 }
