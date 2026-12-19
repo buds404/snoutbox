@@ -1,0 +1,88 @@
+# Snoutbox
+
+A storefront for a concept direct-to-consumer brand: a monthly box of everyday pet care
+(waste bags, shampoo refills, dental chews, litter) packed in a compostable box.
+
+Built on **Shopify Hydrogen** with **React Router 7** and **TypeScript**. It runs on a bundled
+sample catalog out of the box and switches to a real store's Storefront API with one setting.
+
+> Snoutbox is fictional. The brand, products and prices are samples made for a portfolio.
+
+## What's in it
+
+- **Box builder.** Pick a dog or cat, the dog's size, the items and a delivery interval. The
+  illustrated box packs and unpacks as items change, and the price updates live. Choices are
+  kept in the URL so a refresh or shared link restores them.
+- **Subscriptions modeled on Shopify selling plans.** Each delivery interval is a `SellingPlan`
+  with a percentage price adjustment, and every cart line carries its `sellingPlanId`.
+- **Cart with server-side validation.** The builder is a plain HTML form that posts to a
+  React Router action, so it works before JavaScript loads. The server re-reads every field,
+  checks it against the catalog and prices the box itself. Prices from the browser are never used.
+- **Two data sources behind one interface.**
+  - `local`: bundled catalog, cart stored in the signed, `HttpOnly` session cookie.
+  - `shopify`: products tagged `snoutbox` and their selling plan group from the Storefront API,
+    cart through Hydrogen's cart handler, checkout through Shopify.
+
+## Project layout
+
+```
+app/
+  lib/
+    box.ts               Box rules shared by client and server: parse, validate, price
+    catalog/             Catalog types, local sample data, Storefront API adapter
+    cart/                Cart service: session-cookie cart and Shopify cart adapter
+    context.ts           Hydrogen context per request
+  components/            Builder, illustrations, header and footer
+  routes/
+    _index.tsx           Home page and builder
+    cart.tsx             Cart page and the add/remove action
+tests/                   Vitest unit tests for pricing, validation and the cart
+```
+
+## Run it
+
+Needs Node 22 or 24.
+
+```sh
+npm install
+cp .env.example .env    # then set SESSION_SECRET, e.g. openssl rand -hex 32
+npm run dev             # http://localhost:3000
+```
+
+Checks:
+
+```sh
+npm test                # unit tests
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Connect a Shopify store
+
+1. In the store, create the products and tag them `snoutbox`. Add three product metafields:
+   `snoutbox.pet` (`dog` or `cat`), `snoutbox.art` (one of `bags`, `pouch`, `chews`, `balm`,
+   `litter`, `liners`, `treats`, `foam`) and `snoutbox.refill` (`true` for refill items).
+   Dog items that come in sizes use a `Size` option with `Small`, `Medium` and `Large`.
+2. Install a subscriptions app and add every product to one selling plan group with plans
+   whose first option is the interval in weeks (`4`, `6` or `8`).
+3. Link the storefront with `npx shopify hydrogen link` and set
+   `SNOUTBOX_CATALOG_SOURCE="shopify"`. Checkout turns on automatically.
+
+Deploy to Oxygen with `npx shopify hydrogen deploy`.
+
+## Security notes
+
+- Strict Content Security Policy with per-request nonces (Hydrogen's `createContentSecurityPolicy`).
+  No inline styles or `data:` images are needed.
+- Session cookie is signed, `HttpOnly`, `SameSite=Lax`, and `Secure` in production. The app refuses
+  to start with a `SESSION_SECRET` shorter than 32 characters.
+- Cart actions reject cross-origin posts (React Router's own check plus an `Origin` check),
+  validate every field against the catalog, and cap a cart at three boxes.
+- `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`
+  headers on every response.
+
+## Credits
+
+Type is [Familjen Grotesk](https://fonts.google.com/specimen/Familjen+Grotesk) under the
+SIL Open Font License (`app/assets/fonts/OFL.txt`). Illustrations are original SVG.

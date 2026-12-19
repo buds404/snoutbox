@@ -1,0 +1,16 @@
+node_modules
+/.cache
+/build
+/dist
+/public/build
+/.mf
+.env
+.env.*
+!.env.example
+.shopify
+.react-router
+.taste-skill
+coverage
+*.log
+.DS_Store
+*.tsbuildinfo
