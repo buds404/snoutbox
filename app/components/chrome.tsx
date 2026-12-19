@@ -33,8 +33,8 @@ export function SiteFooter() {
         prices are samples, and no orders are taken.
       </p>
       <p>
-        Built with Shopify Hydrogen, React Router and TypeScript. Type is Familjen
-        Grotesk under the SIL Open Font License.
+        Built with Shopify Hydrogen, React Router and TypeScript. Type is Alfa Slab
+        One and Familjen Grotesk, both under the SIL Open Font License.
       </p>
     </footer>
   );

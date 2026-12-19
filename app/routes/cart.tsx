@@ -64,7 +64,7 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
 
   return (
     <div className="cart-page">
-      <h1 className="ts-title">Your cart</h1>
+      <h1 className="display">Your cart</h1>
       {actionData && !actionData.ok && (
         <p className="add-status" role="alert" data-error>
           {actionData.error}
@@ -75,7 +75,7 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
         <div className="cart-empty">
           <p>Your cart is empty.</p>
           <p>
-            <Link className="ts-button" to="/#build">
+            <Link className="ribbon-button" to="/#build">
               Build a box
             </Link>
           </p>
@@ -131,12 +131,12 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
               First delivery <strong>{formatCents(cart.totalCents)}</strong>
             </p>
             {cart.checkoutUrl ? (
-              <a className="ts-button" href={cart.checkoutUrl}>
+              <a className="ribbon-button" href={cart.checkoutUrl}>
                 Go to checkout
               </a>
             ) : (
               <>
-                <button type="button" className="ts-button" disabled>
+                <button type="button" className="ribbon-button" disabled>
                   Go to checkout
                 </button>
                 <p className="sample-note">

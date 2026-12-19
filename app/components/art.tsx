@@ -12,11 +12,11 @@ const S = {stroke: INK, strokeWidth: 3, strokeLinejoin: 'round' as const};
 function Bags() {
   return (
     <g>
-      <rect x="22" y="40" width="56" height="90" rx="10" fill="#5f8f4e" {...S} />
-      <path d="M22 62h56M22 108h56" stroke="#3f6a33" strokeWidth="3" />
+      <rect x="22" y="40" width="56" height="90" rx="10" fill="var(--turf)" {...S} />
+      <path d="M22 62h56M22 108h56" stroke="var(--turf-dark)" strokeWidth="3" />
       <rect x="30" y="74" width="40" height="22" rx="4" fill="var(--paper)" {...S} />
       <path d="M38 85h24" {...S} strokeLinecap="round" />
-      <ellipse cx="50" cy="40" rx="28" ry="9" fill="#86b46f" {...S} />
+      <ellipse cx="50" cy="40" rx="28" ry="9" fill="#4fa86f" {...S} />
       <ellipse cx="50" cy="40" rx="9" ry="3" fill={INK} />
     </g>
   );
@@ -29,7 +29,7 @@ function Pouch({fill, mark}: {fill: string; mark: 'drop' | 'bubble'}) {
       <path d="M26 38Q50 33 74 38" fill="none" {...S} />
       <rect x="31" y="58" width="38" height="44" rx="6" fill="var(--paper)" {...S} />
       {mark === 'drop' ? (
-        <path d="M50 66q-9 11-9 18a9 9 0 0 0 18 0q0-7-9-18Z" fill="#5f8f4e" {...S} strokeWidth="2.5" />
+        <path d="M50 66q-9 11-9 18a9 9 0 0 0 18 0q0-7-9-18Z" fill="var(--turf)" {...S} strokeWidth="2.5" />
       ) : (
         <g fill="none" {...S} strokeWidth="2.5">
           <circle cx="45" cy="84" r="8" />
@@ -59,8 +59,8 @@ function Chews() {
 function Balm() {
   return (
     <g>
-      <rect x="18" y="94" width="64" height="30" rx="6" fill="#e2bd4f" {...S} />
-      <ellipse cx="50" cy="94" rx="32" ry="10" fill="#efd27a" {...S} />
+      <rect x="18" y="94" width="64" height="30" rx="6" fill="var(--gold)" {...S} />
+      <ellipse cx="50" cy="94" rx="32" ry="10" fill="#f7cf6a" {...S} />
       <path d="M36 110h28" {...S} strokeLinecap="round" />
     </g>
   );
@@ -72,7 +72,7 @@ function Litter() {
       <path d="M16 20Q50 8 84 20L88 128H12Z" fill="var(--kraft-light)" {...S} />
       <path d="M14 58H86" {...S} />
       <path d="M14 96H86" {...S} />
-      <path d="M14 58H86L86 96H14Z" fill="#5f8f4e" {...S} />
+      <path d="M14 58H86L86 96H14Z" fill="var(--turf)" {...S} />
       <path d="M50 64l-9 13h5l-7 10h22l-7-10h5Z" fill="var(--paper)" {...S} strokeWidth="2" />
     </g>
   );
@@ -81,8 +81,8 @@ function Litter() {
 function Liners() {
   return (
     <g>
-      <rect x="18" y="50" width="64" height="78" rx="4" fill="#8db5c7" {...S} />
-      <path d="M18 50l10-14h44l10 14" fill="#b2d0dc" {...S} />
+      <rect x="18" y="50" width="64" height="78" rx="4" fill="#7fa8e8" {...S} />
+      <path d="M18 50l10-14h44l10 14" fill="#a9c4f0" {...S} />
       <path d="M32 80h36M32 94h36M32 108h22" {...S} strokeLinecap="round" />
     </g>
   );
@@ -91,8 +91,8 @@ function Liners() {
 function Treats() {
   return (
     <g>
-      <rect x="24" y="52" width="52" height="76" rx="12" fill="#e98b63" {...S} />
-      <rect x="28" y="38" width="44" height="16" rx="4" fill="#5f8f4e" {...S} />
+      <rect x="24" y="52" width="52" height="76" rx="12" fill="var(--red)" {...S} />
+      <rect x="28" y="38" width="44" height="16" rx="4" fill="var(--turf)" {...S} />
       <circle cx="50" cy="92" r="13" fill="var(--paper)" {...S} strokeWidth="2.5" />
       <path d="M44 92h12M50 86v12" {...S} strokeWidth="2.5" strokeLinecap="round" />
     </g>
@@ -117,7 +117,7 @@ export function ItemShape({art}: {art: ItemArt | 'bottle'}) {
     case 'bags':
       return <Bags />;
     case 'pouch':
-      return <Pouch fill="#a9cc94" mark="drop" />;
+      return <Pouch fill="#9fd0b0" mark="drop" />;
     case 'chews':
       return <Chews />;
     case 'balm':
@@ -129,7 +129,7 @@ export function ItemShape({art}: {art: ItemArt | 'bottle'}) {
     case 'treats':
       return <Treats />;
     case 'foam':
-      return <Pouch fill="#f0b39a" mark="bubble" />;
+      return <Pouch fill="#f4a3a8" mark="bubble" />;
     case 'bottle':
       return <Bottle />;
   }
@@ -183,7 +183,6 @@ export function BoxScene({
         ))}
       </g>
       <rect x="40" y="168" width="320" height="136" rx="6" fill="var(--kraft)" {...S} />
-      <path d="M160 168h80v40h-80Z" fill="var(--kraft-light)" opacity=".7" />
       <text x="200" y="262" textAnchor="middle" className="box-wordmark">
         snoutbox
       </text>
@@ -196,56 +195,139 @@ export function BoxScene({
   );
 }
 
-/** A dog or cat peeking up from the bottom edge, eyes on the box. */
-export function PetPeek({pet, className}: {pet: Pet; className?: string}) {
+
+type RosetteTone = {outer: string; middle: string};
+const TONES: Record<Pet, RosetteTone> = {
+  dog: {outer: 'var(--gold)', middle: 'var(--red)'},
+  cat: {outer: 'var(--turf)', middle: 'var(--gold)'},
+};
+
+/** Zig-zag pleated ring, like folded satin on a show rosette. */
+function pleats(cx: number, cy: number, outer: number, n: number) {
+  const points: string[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = (Math.PI * i) / n;
+    const r = i % 2 === 0 ? outer : outer * 0.92;
+    points.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+  }
+  return `M${points.join('L')}Z`;
+}
+
+function pleatLines(cx: number, cy: number, inner: number, outer: number, n: number) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n;
+    d += `M${(cx + inner * Math.cos(a)).toFixed(1)} ${(cy + inner * Math.sin(a)).toFixed(1)}L${(cx + outer * 0.9 * Math.cos(a)).toFixed(1)} ${(cy + outer * 0.9 * Math.sin(a)).toFixed(1)}`;
+  }
+  return d;
+}
+
+export function PetSilhouette({pet}: {pet: Pet}) {
+  return pet === 'dog' ? (
+    <g fill="currentColor">
+      <path d="M62 62C34 58 18 108 34 130C52 124 64 98 72 74Z" />
+      <path d="M138 62C166 58 182 108 166 130C148 124 136 98 128 74Z" />
+      <path d="M44 172C36 96 60 42 100 42S164 96 156 172Z" />
+      <circle cx="80" cy="92" r="7" fill="var(--gold)" />
+      <circle cx="120" cy="92" r="7" fill="var(--gold)" />
+      <ellipse cx="100" cy="122" rx="12" ry="8.5" fill="var(--gold)" />
+    </g>
+  ) : (
+    <g fill="currentColor">
+      <path d="M50 100L44 26L96 70Z" />
+      <path d="M150 100L156 26L104 70Z" />
+      <path d="M38 172C32 110 54 66 100 64S168 110 162 172Z" />
+      <ellipse cx="78" cy="112" rx="9" ry="7" fill="var(--gold)" />
+      <ellipse cx="122" cy="112" rx="9" ry="7" fill="var(--gold)" />
+      <path d="M93 130h14l-7 8Z" fill="var(--gold)" />
+    </g>
+  );
+}
+
+/**
+ * A satin show rosette. The centre carries the brand or a live price and the
+ * tails carry two short labels, so it doubles as the box summary.
+ */
+export function Rosette({
+  pet,
+  tails,
+  price,
+  className,
+  label,
+}: {
+  pet: Pet;
+  tails: [string, string];
+  price?: string;
+  className?: string;
+  label?: string;
+}) {
+  const id = useId().replace(/:/g, '');
+  const tone = TONES[pet];
+  const cx = 130;
+  const cy = 124;
   return (
-    <svg viewBox="0 0 200 172" aria-hidden="true" className={['pet-peek', className].filter(Boolean).join(' ')}>
-      {pet === 'dog' ? <Dog /> : <Cat />}
+    <svg
+      viewBox="0 0 260 420"
+      className={['rosette', className].filter(Boolean).join(' ')}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <defs>
+        <linearGradient id={`satin-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".35" />
+          <stop offset=".45" stopColor="#fff" stopOpacity="0" />
+          <stop offset=".7" stopColor="#000" stopOpacity=".12" />
+          <stop offset="1" stopColor="#fff" stopOpacity=".18" />
+        </linearGradient>
+      </defs>
+      <g className="rosette-tails">
+        <g transform={`rotate(9 ${cx} 150)`}>
+          <path d="M80 150H128V404L104 382L80 404Z" fill={tone.middle} />
+          <path d="M80 150H128V404L104 382L80 404Z" fill={`url(#satin-${id})`} />
+          <text className="tail-text" transform="translate(110 256) rotate(90)">
+            {tails[0]}
+          </text>
+        </g>
+        <g transform={`rotate(-9 ${cx} 150)`}>
+          <path d="M132 150H180V404L156 382L132 404Z" fill={tone.outer} />
+          <path d="M132 150H180V404L156 382L132 404Z" fill={`url(#satin-${id})`} />
+          <text className="tail-text tail-text-dark" transform="translate(162 256) rotate(90)">
+            {tails[1]}
+          </text>
+        </g>
+      </g>
+      <g className="rosette-head">
+        <path d={pleats(cx, cy, 120, 40)} fill={tone.outer} />
+        <path d={pleats(cx, cy, 120, 40)} fill={`url(#satin-${id})`} />
+        <path d={pleatLines(cx, cy, 92, 120, 40)} stroke="#000" strokeOpacity=".16" strokeWidth="1.5" />
+        <path d={pleats(cx, cy, 94, 32)} fill={tone.middle} />
+        <path d={pleats(cx, cy, 94, 32)} fill={`url(#satin-${id})`} />
+        <path d={pleatLines(cx, cy, 68, 94, 32)} stroke="#000" strokeOpacity=".16" strokeWidth="1.5" />
+        <path d={pleats(cx, cy, 70, 26)} fill="#fff" />
+        <path d={pleatLines(cx, cy, 54, 70, 26)} stroke="#1b2a5e" strokeOpacity=".18" strokeWidth="1.2" />
+        <circle cx={cx} cy={cy} r="54" fill="var(--gold)" stroke="var(--ink)" strokeWidth="3" />
+        <circle cx={cx} cy={cy} r="47" fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="2 4" />
+        {price ? (
+          <g className="rosette-price">
+            <text x={cx} y={cy + 6} textAnchor="middle" className="rosette-amount">
+              {price}
+            </text>
+            <text x={cx} y={cy + 28} textAnchor="middle" className="rosette-small">
+              per box
+            </text>
+          </g>
+        ) : (
+          <g>
+            <g color="var(--ink)" transform={`translate(${cx - 22} ${cy - 36}) scale(0.22)`}>
+              <PetSilhouette pet={pet} />
+            </g>
+            <text x={cx} y={cy + 28} textAnchor="middle" className="rosette-small">
+              snoutbox
+            </text>
+          </g>
+        )}
+      </g>
     </svg>
-  );
-}
-
-function Dog() {
-  return (
-    <g>
-      <path className="ear ear-left" d="M62 62C34 58 18 108 34 130C52 124 64 98 72 74Z" fill="#8b5a33" {...S} />
-      <path className="ear ear-right" d="M138 62C166 58 182 108 166 130C148 124 136 98 128 74Z" fill="#8b5a33" {...S} />
-      <path d="M40 172C32 96 60 42 100 42S168 96 160 172Z" fill="#d9a066" {...S} />
-      <ellipse cx="100" cy="132" rx="35" ry="25" fill="#f3dcb6" {...S} />
-      <ellipse cx="100" cy="116" rx="12" ry="8.5" fill={INK} />
-      <path d="M100 124v9M87 136q13 9 26 0" fill="none" {...S} strokeLinecap="round" />
-      <g className="eyes">
-        <circle cx="80" cy="90" r="7.5" fill={INK} />
-        <circle cx="120" cy="90" r="7.5" fill={INK} />
-        <circle cx="83" cy="87" r="2.4" fill="#fff" />
-        <circle cx="123" cy="87" r="2.4" fill="#fff" />
-      </g>
-      <ellipse cx="52" cy="166" rx="26" ry="13" fill="#d9a066" {...S} />
-      <ellipse cx="148" cy="166" rx="26" ry="13" fill="#d9a066" {...S} />
-      <path d="M44 162v8M56 162v8M140 162v8M152 162v8" {...S} strokeWidth="2" strokeLinecap="round" />
-    </g>
-  );
-}
-
-function Cat() {
-  return (
-    <g>
-      <path className="ear ear-left" d="M52 96L46 30L94 70Z" fill="#7b878c" {...S} />
-      <path className="ear ear-right" d="M148 96L154 30L106 70Z" fill="#7b878c" {...S} />
-      <path d="M58 82L56 50L78 70Z" fill="#e8a8a0" />
-      <path d="M142 82L144 50L122 70Z" fill="#e8a8a0" />
-      <path d="M36 172C30 110 52 68 100 66S170 110 164 172Z" fill="#7b878c" {...S} />
-      <g className="eyes">
-        <ellipse cx="78" cy="110" rx="10" ry="8" fill="#e3cc55" {...S} strokeWidth="2.5" />
-        <ellipse cx="122" cy="110" rx="10" ry="8" fill="#e3cc55" {...S} strokeWidth="2.5" />
-        <ellipse cx="80" cy="108" rx="2.6" ry="6" fill={INK} />
-        <ellipse cx="124" cy="108" rx="2.6" ry="6" fill={INK} />
-      </g>
-      <path d="M94 128h12l-6 7Z" fill="#e8a8a0" {...S} strokeWidth="2" />
-      <path d="M100 135v6M90 144q10 6 20 0" fill="none" {...S} strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M40 130l34 4M40 142l34-2M160 130l-34 4M160 142l-34-2" {...S} strokeWidth="2" strokeLinecap="round" />
-      <ellipse cx="54" cy="166" rx="24" ry="12" fill="#eef0ea" {...S} />
-      <ellipse cx="146" cy="166" rx="24" ry="12" fill="#eef0ea" {...S} />
-    </g>
   );
 }

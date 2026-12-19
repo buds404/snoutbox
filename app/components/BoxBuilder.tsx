@@ -1,9 +1,9 @@
 import {useFetcher} from 'react-router';
-import {SIZE_LABELS, formatCents, variantFor, type BoxSelection, type PricedBox} from '~/lib/box';
+import {SIZE_LABELS, boxName, formatCents, variantFor, type BoxSelection, type PricedBox} from '~/lib/box';
 import type {Catalog, DogSize, Pet} from '~/lib/catalog/types';
 import type {CartActionData} from '~/routes/cart';
 import {AddBoxStatus} from './AddBoxStatus';
-import {BoxScene, ItemShape, PetPeek} from './art';
+import {BoxScene, ItemShape, Rosette} from './art';
 
 interface Props {
   catalog: Catalog;
@@ -58,7 +58,7 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
                 checked={selection.pet === pet}
                 onChange={() => setPet(pet)}
               />
-              <span>{pet === 'dog' ? 'A dog' : 'A cat'}</span>
+              <span>{pet === 'dog' ? 'Dog' : 'Cat'}</span>
             </label>
           ))}
         </fieldset>
@@ -130,7 +130,6 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
 
       <div className="builder-preview">
         <div className="preview-stage">
-          <PetPeek pet={selection.pet} className="preview-pet" />
           <BoxScene
             label={`Preview of your box with ${selection.items.length} of ${petItems.length} items`}
             slots={petItems.map((item) => ({
@@ -139,27 +138,39 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
               shown: selection.items.includes(item.handle),
             }))}
           />
+          <Rosette
+            key={`${selection.pet}-${selection.size}-${selection.planId}-${selection.items.length}`}
+            className="preview-rosette"
+            pet={selection.pet}
+            price={priced ? formatCents(priced.totalCents) : '—'}
+            tails={[boxName(selection).replace(' box', ''), priced ? priced.plan.name : 'Pick items']}
+          />
         </div>
 
         <div className="summary" aria-live="polite">
           {priced ? (
-            <>
-              <p className="summary-total">
-                <span className="summary-amount">{formatCents(priced.totalCents)}</span> per box
-              </p>
-              <p className="summary-detail">
-                {priced.plan.name.toLowerCase()}, about {formatCents(priced.perMonthCents)} a month.
-                Includes {priced.plan.discountPercent}% off for subscribing.
-              </p>
-            </>
+            <p>
+              <strong>
+                {boxName(selection)}, {formatCents(priced.totalCents)} per box.
+              </strong>{' '}
+              Arrives {priced.plan.name.toLowerCase()}, about {formatCents(priced.perMonthCents)} a
+              month. The price includes {priced.plan.discountPercent}% off for subscribing.
+            </p>
           ) : (
-            <p className="summary-total">Pick at least one item.</p>
+            <p>
+              <strong>Your box is empty.</strong> Tick at least one item.
+            </p>
           )}
-          <p className="sample-note">Sample prices for this concept store.</p>
+          <p className="sample-note">Sample prices for a concept store.</p>
         </div>
 
-        <button type="submit" className="ts-button" disabled={empty || fetcher.state !== 'idle'}>
-          Add box to cart
+        <button
+          type="submit"
+          className="ribbon-button"
+          disabled={empty || fetcher.state !== 'idle'}
+          aria-busy={fetcher.state !== 'idle' || undefined}
+        >
+          {fetcher.state !== 'idle' ? 'Adding…' : 'Add box to cart'}
         </button>
         <AddBoxStatus state={fetcher.state} data={fetcher.data} />
       </div>

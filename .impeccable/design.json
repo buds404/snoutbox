@@ -1,0 +1,5 @@
+{
+  "world": "pet-show-ring",
+  "colors": {"blue": "#1d3a9e", "blueInk": "#0d1c52", "red": "#d6262f", "gold": "#f3b62b", "turf": "#1e7a45", "sheet": "#ffffff", "ink": "#111a3a", "muted": "#47506e"},
+  "fonts": {"display": "Alfa Slab One", "body": "Familjen Grotesk"}
+}

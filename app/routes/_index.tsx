@@ -13,7 +13,7 @@ import {
 } from '~/lib/box';
 import {getCatalog} from '~/lib/catalog';
 import type {Catalog} from '~/lib/catalog/types';
-import {BoxScene, ItemShape, PetPeek} from '~/components/art';
+import {BoxScene, ItemShape, Rosette} from '~/components/art';
 import {BoxBuilder} from '~/components/BoxBuilder';
 import {AddBoxStatus} from '~/components/AddBoxStatus';
 import type {CartActionData} from '~/routes/cart';
@@ -30,13 +30,19 @@ export const meta: Route.MetaFunction = () => [
 export async function loader({context, request}: Route.LoaderArgs) {
   const catalog = await getCatalog(context.env, context.storefront);
   const params = new URL(request.url).searchParams;
-  const fromUrl = params.has('pet') ? parseBoxSelection(params, catalog) : null;
+  const fromUrl = params.has('plan') ? parseBoxSelection(params, catalog) : null;
+  const petOnly = params.get('pet') === 'cat' ? 'cat' : 'dog';
   return {
     catalog,
-    initial: fromUrl?.ok
-      ? fromUrl.selection
-      : {...presetSelection('small-dog', catalog), size: 'm' as const},
+    initial: fromUrl?.ok ? fromUrl.selection : starterFor(petOnly, catalog),
   };
+}
+
+/** The default box for a pet: a medium dog, or a cat, with everything ticked. */
+function starterFor(pet: 'dog' | 'cat', catalog: Catalog): BoxSelection {
+  return pet === 'cat'
+    ? presetSelection('cat', catalog)
+    : {...presetSelection('small-dog', catalog), size: 'm'};
 }
 
 const PRESETS = [
@@ -70,8 +76,8 @@ export default function Home({loaderData}: Route.ComponentProps) {
     window.history.replaceState(window.history.state, '', url);
   }, [selection]);
 
-  const startWith = (preset: (typeof PRESETS)[number]['key']) => {
-    setSelection(presetSelection(preset, catalog));
+  const startWith = (next: BoxSelection) => {
+    setSelection(next);
     const target = document.getElementById('build');
     target?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -87,34 +93,49 @@ export default function Home({loaderData}: Route.ComponentProps) {
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
-        <h1 id="hero-title" className="hero-title">
-          Everyday pet care, delivered monthly
-        </h1>
-        <p className="hero-context">
-          Waste bags, shampoo refills, dental chews and litter in one compostable box.
-          Pick what goes in and skip a month whenever you like.
-        </p>
-        <div className="hero-pet">
-          <PetPeek pet="dog" />
+        <div className="hero-copy">
+          <h1 id="hero-title" className="display">
+            Everyday pet care, in&nbsp;one&nbsp;box
+          </h1>
+          <p className="hero-lede">
+            Waste bags, shampoo refills, chews and litter for your dog or cat. You choose what goes
+            in, and it arrives every 4, 6 or 8 weeks.
+          </p>
+          <div className="hero-actions">
+            {(['dog', 'cat'] as const).map((pet) => (
+              <a
+                key={pet}
+                className="ribbon-button"
+                href={`/?pet=${pet}#build`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  startWith(starterFor(pet, catalog));
+                }}
+              >
+                Build a {pet} box
+              </a>
+            ))}
+          </div>
         </div>
-        <div className="hero-action">
-          <a className="ts-button" href="#build">
-            Build your box
-          </a>
-        </div>
-        <div className="hero-box">
+        <div className="hero-art">
           <BoxScene
+            className="hero-box"
             label="An open Snoutbox with waste bags, a shampoo pouch, dental chews and paw balm"
             slots={dogItems.map((i) => ({key: i.handle, art: i.art, shown: true}))}
           />
+          <Rosette className="hero-rosette" pet="dog" tails={['Refills inside', 'Every 4 weeks']} />
         </div>
       </section>
 
       <div className="flow">
         <section className="proof" id="how" aria-labelledby="proof-title">
           <h2 id="proof-title" className="heading">
-            A medium dog box, unpacked
+            What’s in a medium dog box
           </h2>
+          <p className="proof-note">
+            A cat box swaps these for pine litter, tray liners, dental treats and a foam shampoo
+            refill.
+          </p>
           <ul className="proof-list">
             {dogItems.map((item) => {
               const v = variantFor(item, 'm');
@@ -143,11 +164,11 @@ export default function Home({loaderData}: Route.ComponentProps) {
           </div>
           <div className="clue-text">
             <h2 id="clue-title" className="heading">
-              The bottle comes once. The shampoo comes as a refill.
+              The bottle comes once. After that, refills.
             </h2>
             <p>
-              Your first box has an aluminium bottle. After that, shampoo arrives in a 500 ml
-              pouch you pour in. Post the empty pouch back in your next box.
+              Box one brings an aluminium bottle. Later boxes bring a pouch you pour into it. Put
+              the empty pouch in your next box and it comes back to us.
             </p>
           </div>
         </section>
@@ -166,7 +187,7 @@ export default function Home({loaderData}: Route.ComponentProps) {
 
         <section className="difference" aria-labelledby="difference-title">
           <h2 id="difference-title" className="heading">
-            Box one and every box after
+            Box one, then every box after
           </h2>
           <figure>
             <BoxScene
@@ -209,7 +230,12 @@ export default function Home({loaderData}: Route.ComponentProps) {
           </h2>
           <ul className="plan-rows">
             {PRESETS.map((preset) => (
-              <PlanRow key={preset.key} preset={preset} catalog={catalog} onStart={startWith} />
+              <PlanRow
+                key={preset.key}
+                preset={preset}
+                catalog={catalog}
+                onStart={(key) => startWith(presetSelection(key, catalog))}
+              />
             ))}
           </ul>
           <p className="sample-note">
@@ -242,6 +268,12 @@ export default function Home({loaderData}: Route.ComponentProps) {
 
         <section className="next" aria-labelledby="next-title">
           <div className="next-art">
+            <Rosette
+              className="next-rosette"
+              pet={selection.pet}
+              price={priced ? formatCents(priced.totalCents) : '—'}
+              tails={[boxName(selection).replace(' box', ''), priced ? priced.plan.name : 'Pick items']}
+            />
             <BoxScene
               label={`Your ${boxName(selection).toLowerCase()}`}
               slots={catalog.items
@@ -257,7 +289,7 @@ export default function Home({loaderData}: Route.ComponentProps) {
               {priced
                 ? `${priced.lines.length} ${priced.lines.length === 1 ? 'item' : 'items'}, ${priced.plan.name.toLowerCase()}, ${formatCents(priced.totalCents)} per box.`
                 : 'Nothing in it yet.'}{' '}
-              <a href="#build">Change it</a>
+              <a href="#build">Change the box</a>
             </p>
             <QuickAdd selection={selection} disabled={!priced} />
           </div>
@@ -310,8 +342,13 @@ function QuickAdd({selection, disabled}: {selection: BoxSelection; disabled: boo
         <input key={handle} type="hidden" name="item" value={handle} />
       ))}
       <input type="hidden" name="plan" value={selection.planId} />
-      <button type="submit" className="ts-button" disabled={disabled || fetcher.state !== 'idle'}>
-        Add box to cart
+      <button
+        type="submit"
+        className="ribbon-button"
+        disabled={disabled || fetcher.state !== 'idle'}
+        aria-busy={fetcher.state !== 'idle' || undefined}
+      >
+        {fetcher.state !== 'idle' ? 'Adding…' : 'Add box to cart'}
       </button>
       <AddBoxStatus state={fetcher.state} data={fetcher.data} />
     </fetcher.Form>
