@@ -18,6 +18,7 @@ const BOX_ATTRIBUTE = '_snoutbox_box';
 
 type Line = {
   id: string;
+  quantity: number;
   attributes: {key: string; value?: string | null}[];
   merchandise: {id?: string};
   sellingPlanAllocation?: {sellingPlan: {id: string}} | null;
@@ -42,6 +43,7 @@ export function createShopifyCart(cart: HydrogenCart, catalog: Catalog): CartSer
     let pet: BoxSelection['pet'] | null = null;
     let size: DogSize | null = null;
     const items: string[] = [];
+    const qty: Record<string, number> = {};
     for (const line of lines) {
       for (const item of catalog.items) {
         const key = (Object.keys(item.variants) as (DogSize | 'one')[]).find(
@@ -50,10 +52,11 @@ export function createShopifyCart(cart: HydrogenCart, catalog: Catalog): CartSer
         if (!key) continue;
         pet = item.pet;
         if (key !== 'one') size = key;
-        items.push(item.handle);
+        if (!items.includes(item.handle)) items.push(item.handle);
+        qty[item.handle] = (qty[item.handle] ?? 0) + line.quantity;
       }
     }
-    return pet ? {pet, size, items, planId} : null;
+    return pet ? {pet, size, items, qty, planId} : null;
   }
 
   return {
@@ -85,9 +88,9 @@ export function createShopifyCart(cart: HydrogenCart, catalog: Catalog): CartSer
 
       const boxId = crypto.randomUUID();
       const result = await cart.addLines(
-        box.lines.map(({variant}) => ({
+        box.lines.map(({variant, quantity}) => ({
           merchandiseId: variant.id,
-          quantity: 1,
+          quantity,
           sellingPlanId: box.plan.id,
           attributes: [{key: BOX_ATTRIBUTE, value: boxId}],
         })),
