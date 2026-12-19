@@ -1,8 +1,13 @@
 import {useFetcher} from 'react-router';
 import {
+  MAX_PER_ITEM,
   SIZE_LABELS,
   boxName,
+  emptySelection,
   formatCents,
+  isReadyMade,
+  quantityOf,
+  readyMadeFor,
   variantFor,
   type BoxSelection,
   type PricedBox,
@@ -26,32 +31,43 @@ const PET_PICKS = [
 ] as const;
 
 /**
- * The box builder: who it's for, what goes in, how often. A plain form that
- * posts to /cart, so it works before JavaScript loads; with JavaScript the
- * summary updates as you choose.
+ * The box builder: who it's for, what goes in, how often. The box can start
+ * as our ready-made pick or empty, and every item can be added, removed or
+ * doubled up. The summary beside it keeps the price in view.
  */
 export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
   const fetcher = useFetcher<CartActionData>({key: 'add-box-builder'});
   const petItems = catalog.items.filter((i) => i.pet === selection.pet);
   const busy = fetcher.state !== 'idle';
+  const readyMade = selection.items.length > 0 && isReadyMade(selection, catalog);
+  const empty = selection.items.length === 0;
 
   const setPet = (pet: Pet) => {
     if (pet === selection.pet) return;
-    onChange({
-      ...selection,
-      pet,
-      size: pet === 'dog' ? (selection.size ?? 'm') : null,
-      items: catalog.items.filter((i) => i.pet === pet).map((i) => i.handle),
-    });
+    const next = empty ? emptySelection(pet, catalog) : readyMadeFor(pet, null, catalog);
+    onChange({...next, planId: selection.planId});
   };
 
-  const toggleItem = (handle: string, on: boolean) => {
+  const setSize = (size: DogSize) => {
+    // A ready-made box follows the size; a box the customer built keeps its items.
+    if (readyMade) onChange({...readyMadeFor('dog', size, catalog), planId: selection.planId});
+    else onChange({...selection, size});
+  };
+
+  const setQuantity = (handle: string, count: number) => {
+    const qty = {...selection.qty};
     const wanted = new Set(selection.items);
-    if (on) wanted.add(handle);
-    else wanted.delete(handle);
+    if (count <= 0) {
+      wanted.delete(handle);
+      delete qty[handle];
+    } else {
+      wanted.add(handle);
+      qty[handle] = Math.min(count, MAX_PER_ITEM);
+    }
     onChange({
       ...selection,
       items: petItems.filter((i) => wanted.has(i.handle)).map((i) => i.handle),
+      qty,
     });
   };
 
@@ -89,7 +105,7 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
                     name="size"
                     value={size}
                     checked={selection.size === size}
-                    onChange={() => onChange({...selection, size})}
+                    onChange={() => setSize(size)}
                   />
                   <span>{SIZE_LABELS[size]}</span>
                 </label>
@@ -102,37 +118,93 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
           <legend>
             <span className="step-n" aria-hidden="true">2</span> What goes in?
           </legend>
-          <div className="items">
+          <div className="start-from" role="group" aria-label="Start from">
+            <button
+              type="button"
+              className="seg-button"
+              aria-pressed={readyMade}
+              onClick={() =>
+                onChange({
+                  ...readyMadeFor(selection.pet, selection.size, catalog),
+                  planId: selection.planId,
+                })
+              }
+            >
+              Start from our pick
+            </button>
+            <button
+              type="button"
+              className="seg-button"
+              aria-pressed={empty}
+              onClick={() =>
+                onChange({...emptySelection(selection.pet, catalog), size: selection.size, planId: selection.planId})
+              }
+            >
+              Start with an empty box
+            </button>
+            <span className="start-note">
+              {readyMade
+                ? 'Our pick is in. Change anything you like.'
+                : empty
+                  ? 'Add what your pet needs.'
+                  : 'Your own box.'}
+            </span>
+          </div>
+          <ul className="items">
             {petItems.map((item) => {
               const variant = variantFor(item, selection.size);
               if (!variant) return null;
+              const count = quantityOf(selection, item.handle);
+              const unit = Math.round(Number(variant.price.amount) * 100);
               return (
-                <label key={item.handle} className="item">
-                  <input
-                    type="checkbox"
-                    name="item"
-                    value={item.handle}
-                    checked={selection.items.includes(item.handle)}
-                    onChange={(e) => toggleItem(item.handle, e.currentTarget.checked)}
-                  />
-                  <span className="tick" aria-hidden="true">
-                    <svg viewBox="0 0 20 20">
-                      <path d="M4.5 10.5l3.5 3.5 7.5-8" />
-                    </svg>
-                  </span>
+                <li key={item.handle} className="item" data-in={count > 0 || undefined}>
+                  {count > 0 && (
+                    <>
+                      <input type="hidden" name="item" value={item.handle} />
+                      <input type="hidden" name={`qty.${item.handle}`} value={count} />
+                    </>
+                  )}
                   <span className="item-text">
                     <span className="item-title">{item.title}</span>
                     <span className="item-detail">
                       {variant.detail}. {item.detail}.
                     </span>
                   </span>
-                  <span className="item-price">
-                    {formatCents(Math.round(Number(variant.price.amount) * 100))}
-                  </span>
-                </label>
+                  <span className="item-price">{formatCents(unit)}</span>
+                  {count === 0 ? (
+                    <button
+                      type="button"
+                      className="add-item"
+                      onClick={() => setQuantity(item.handle, 1)}
+                      aria-label={`Add ${item.title}`}
+                    >
+                      Add
+                    </button>
+                  ) : (
+                    <span className="stepper">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(item.handle, count - 1)}
+                        aria-label={count === 1 ? `Remove ${item.title}` : `One fewer ${item.title}`}
+                      >
+                        −
+                      </button>
+                      <output aria-label={`${count} ${item.title}`}>{count}</output>
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(item.handle, count + 1)}
+                        disabled={count >= MAX_PER_ITEM}
+                        aria-label={`One more ${item.title}`}
+                      >
+                        +
+                      </button>
+                    </span>
+                  )}
+                </li>
               );
             })}
-          </div>
+          </ul>
+          <p className="sample-note">Up to {MAX_PER_ITEM} of each item per box.</p>
         </fieldset>
 
         <fieldset className="step">
@@ -157,19 +229,20 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
       </div>
 
       <aside className="summary" aria-label="Your box">
-        <p className="summary-kicker">Your box</p>
+        <p className="summary-kicker">{readyMade ? 'Our pick' : 'Your box'}</p>
         <p className="summary-name">{boxName(selection)}</p>
         <div aria-live="polite">
           {priced ? (
             <>
               <ul className="summary-lines">
-                {priced.lines.map(({item}) => (
-                  <li key={item.handle}>{item.title}</li>
+                {priced.lines.map(({item, quantity}) => (
+                  <li key={item.handle}>
+                    {quantity > 1 ? `${quantity} × ` : ''}
+                    {item.title}
+                  </li>
                 ))}
               </ul>
-              <p className="summary-plan">
-                {priced.plan.name}. Skip or pause whenever you like.
-              </p>
+              <p className="summary-plan">{priced.plan.name}. Skip or pause whenever you like.</p>
               <p className="summary-price">
                 <strong>{formatCents(priced.totalCents)}</strong>
                 <s aria-label={`was ${formatCents(priced.subtotalCents)}`}>
@@ -183,7 +256,7 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
               </p>
             </>
           ) : (
-            <p className="summary-empty">Your box is empty. Tick at least one item.</p>
+            <p className="summary-empty">Your box is empty. Add at least one item.</p>
           )}
         </div>
         <button

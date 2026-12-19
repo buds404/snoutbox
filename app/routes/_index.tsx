@@ -1,16 +1,20 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {useFetcher} from 'react-router';
 import type {Route} from './+types/_index';
 import {
   formatCents,
   parseBoxSelection,
   presetSelection,
   priceBox,
-  variantFor,
+  readyMadeFor,
   type BoxSelection,
+  type PresetKey,
 } from '~/lib/box';
+import {AddBoxStatus} from '~/components/AddBoxStatus';
+import type {CartActionData} from '~/routes/cart';
 import {getCatalog} from '~/lib/catalog';
 import type {Catalog, Pet} from '~/lib/catalog/types';
-import {PHOTOS} from '~/lib/photos';
+import {PHOTOS, type Photo as PhotoData} from '~/lib/photos';
 import {BoxBuilder} from '~/components/BoxBuilder';
 import {Photo} from '~/components/Photo';
 
@@ -19,7 +23,7 @@ export const meta: Route.MetaFunction = () => [
   {
     name: 'description',
     content:
-      'Waste bags, shampoo refills, chews and litter for your dog or cat. Choose what goes in, and it arrives every 4, 6 or 8 weeks.',
+      'Waste bags, shampoo refills, chews and litter for your dog or cat. Take a ready-made box or build your own, delivered every 4, 6 or 8 weeks.',
   },
 ];
 
@@ -34,24 +38,27 @@ export async function loader({context, request}: Route.LoaderArgs) {
   };
 }
 
-/** The default box for a pet: a medium dog, or a cat, with everything ticked. */
+/** The builder starts from our pick for the pet: a medium dog, or a cat. */
 function starterFor(pet: Pet, catalog: Catalog): BoxSelection {
-  return pet === 'cat'
-    ? presetSelection('cat', catalog)
-    : {...presetSelection('small-dog', catalog), size: 'm'};
+  return readyMadeFor(pet, pet === 'dog' ? 'm' : null, catalog);
 }
 
 function toParams(selection: BoxSelection) {
   const params = new URLSearchParams({pet: selection.pet, plan: selection.planId});
   if (selection.size) params.set('size', selection.size);
-  for (const item of selection.items) params.append('item', item);
+  for (const item of selection.items) {
+    params.append('item', item);
+    const count = selection.qty?.[item] ?? 1;
+    if (count > 1) params.set(`qty.${item}`, String(count));
+  }
   return params;
 }
 
-const RANGES = [
-  {pet: 'dog', title: 'For dogs', photo: PHOTOS.dogDoor, size: 'm'},
-  {pet: 'cat', title: 'For cats', photo: PHOTOS.catDoor, size: null},
-] as const;
+const READY_MADE: {key: PresetKey; name: string; note: string; photo: PhotoData}[] = [
+  {key: 'small-dog', name: 'Small dog box', note: 'For dogs up to 10 kg', photo: PHOTOS.dogPick},
+  {key: 'big-dog', name: 'Large dog box', note: 'For dogs over 25 kg', photo: PHOTOS.dogDoor},
+  {key: 'cat', name: 'Cat box', note: 'Two sacks of litter a box', photo: PHOTOS.catDoor},
+];
 
 export default function Home({loaderData}: Route.ComponentProps) {
   const {catalog} = loaderData;
@@ -71,13 +78,16 @@ export default function Home({loaderData}: Route.ComponentProps) {
     window.history.replaceState(window.history.state, '', url);
   }, [selection]);
 
-  const startWith = (pet: Pet) => (event: React.MouseEvent) => {
-    event.preventDefault();
-    setSelection(starterFor(pet, catalog));
+  const openBuilder = (next: BoxSelection) => {
+    setSelection(next);
     document.getElementById('build')?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
     buildHeading.current?.focus({preventScroll: true});
+  };
+  const startWith = (pet: Pet) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    openBuilder(starterFor(pet, catalog));
   };
 
   return (
@@ -87,8 +97,8 @@ export default function Home({loaderData}: Route.ComponentProps) {
         <div className="hero-copy wrap">
           <h1 id="hero-title">Everyday pet care, in one box</h1>
           <p>
-            Waste bags, shampoo refills, chews and litter for your dog or cat. You choose what
-            goes in, and it arrives every 4, 6 or 8 weeks.
+            Waste bags, shampoo refills, chews and litter for your dog or cat. Take our
+            ready-made box or build your own, and it arrives every 4, 6 or 8 weeks.
           </p>
           <div className="actions">
             <a className="button button-main" href="/?pet=dog#build" onClick={startWith('dog')}>
@@ -109,43 +119,30 @@ export default function Home({loaderData}: Route.ComponentProps) {
         </ul>
       </div>
 
-      <section className="ranges wrap" id="how" aria-labelledby="ranges-title">
-        <h2 id="ranges-title">What can go in</h2>
-        <div className="range-grid">
-          {RANGES.map((range) => (
-            <article key={range.pet} className="range">
-              <Photo photo={range.photo} className="range-photo" />
-              <div className="range-body">
-                <h3>{range.title}</h3>
-                <ul>
-                  {catalog.items
-                    .filter((i) => i.pet === range.pet)
-                    .map((item) => {
-                      const v = variantFor(item, range.size);
-                      return (
-                        <li key={item.handle}>
-                          <span>
-                            {item.title}
-                            <small>{v?.detail}</small>
-                          </span>
-                          <span>{v ? formatCents(Math.round(Number(v.price.amount) * 100)) : ''}</span>
-                        </li>
-                      );
-                    })}
-                </ul>
-                <a
-                  className="text-link"
-                  href={`/?pet=${range.pet}#build`}
-                  onClick={startWith(range.pet)}
-                >
-                  Build a {range.pet} box
-                </a>
-              </div>
-            </article>
+      <section className="ready wrap" id="how" aria-labelledby="ready-title">
+        <div className="ready-head">
+          <h2 id="ready-title">Start with a ready-made box</h2>
+          <p>
+            Add one as it is, or open it in the builder and change anything: swap items, add
+            more of what runs out first, or build your own from an empty box.
+          </p>
+        </div>
+        <div className="ready-grid">
+          {READY_MADE.map((preset) => (
+            <ReadyMadeCard
+              key={preset.key}
+              name={preset.name}
+              note={preset.note}
+              photo={preset.photo}
+              selection={presetSelection(preset.key, catalog)}
+              catalog={catalog}
+              onCustomise={(next) => openBuilder(next)}
+            />
           ))}
         </div>
         <p className="sample-note">
-          Dog prices are for a medium dog. Sample prices for a concept store.
+          Prices are per box every 4 weeks, with 10% off for subscribing. Sample prices for a
+          concept store.
         </p>
       </section>
 
@@ -217,5 +214,73 @@ export default function Home({loaderData}: Route.ComponentProps) {
         </div>
       </section>
     </>
+  );
+}
+
+function ReadyMadeCard({
+  name,
+  note,
+  photo,
+  selection,
+  catalog,
+  onCustomise,
+}: {
+  name: string;
+  note: string;
+  photo: PhotoData;
+  selection: BoxSelection;
+  catalog: Catalog;
+  onCustomise: (selection: BoxSelection) => void;
+}) {
+  const fetcher = useFetcher<CartActionData>({key: `add-${name}`});
+  const priced = priceBox(selection, catalog);
+  const busy = fetcher.state !== 'idle';
+  if (!priced) return null;
+  return (
+    <article className="ready-card">
+      <Photo photo={photo} className="ready-photo" />
+      <div className="ready-body">
+        <h3>{name}</h3>
+        <p className="ready-note">{note}</p>
+        <ul>
+          {priced.lines.map(({item, quantity}) => (
+            <li key={item.handle}>
+              {quantity > 1 ? `${quantity} × ` : ''}
+              {item.title}
+            </li>
+          ))}
+        </ul>
+        <p className="ready-price">
+          <strong>{formatCents(priced.totalCents)}</strong>
+          <s aria-label={`was ${formatCents(priced.subtotalCents)}`}>
+            {formatCents(priced.subtotalCents)}
+          </s>
+        </p>
+        <fetcher.Form method="post" action="/cart" className="ready-actions">
+          <input type="hidden" name="intent" value="add" />
+          <input type="hidden" name="pet" value={selection.pet} />
+          {selection.size && <input type="hidden" name="size" value={selection.size} />}
+          {selection.items.map((handle) => (
+            <span key={handle} hidden>
+              <input type="hidden" name="item" value={handle} />
+              <input type="hidden" name={`qty.${handle}`} value={selection.qty?.[handle] ?? 1} />
+            </span>
+          ))}
+          <input type="hidden" name="plan" value={selection.planId} />
+          <button
+            type="submit"
+            className="button button-main"
+            disabled={busy}
+            aria-busy={busy || undefined}
+          >
+            {busy ? 'Adding…' : 'Add to cart'}
+          </button>
+          <button type="button" className="button button-outline" onClick={() => onCustomise(selection)}>
+            Customise
+          </button>
+        </fetcher.Form>
+        <AddBoxStatus state={fetcher.state} data={fetcher.data} />
+      </div>
+    </article>
   );
 }

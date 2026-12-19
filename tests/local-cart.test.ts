@@ -23,7 +23,7 @@ describe('local cart', () => {
 
     const {boxes, totalCents, checkoutUrl} = await cart.get();
     expect(boxes).toHaveLength(1);
-    expect(totalCents).toBe(3600);
+    expect(totalCents).toBe(4140);
     expect(checkoutUrl).toBeNull();
 
     expect(await cart.removeBox(boxes[0]!.id)).toEqual({ok: true});

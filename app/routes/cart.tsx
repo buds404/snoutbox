@@ -97,13 +97,14 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
                     {box.plan.name}
                   </p>
                   <ul className="cart-lines">
-                    {box.lines.map(({item, variant}) => (
+                    {box.lines.map(({item, variant, quantity}) => (
                       <li key={item.handle}>
                         <span>
+                          {quantity > 1 ? `${quantity} × ` : ''}
                           {item.title}
                           <span className="item-detail"> {variant.detail}</span>
                         </span>
-                        <span>{formatCents(Math.round(Number(variant.price.amount) * 100))}</span>
+                        <span>{formatCents(Math.round(Number(variant.price.amount) * 100) * quantity)}</span>
                       </li>
                     ))}
                     <li className="cart-discount">
