@@ -3,7 +3,8 @@ import type {Route} from './+types/cart';
 import {boxName, formatCents, parseBoxSelection, SIZE_LABELS} from '~/lib/box';
 import {getCatalog} from '~/lib/catalog';
 import {getCart} from '~/lib/cart';
-import {BoxScene} from '~/components/art';
+import {Photo} from '~/components/Photo';
+import {PHOTOS} from '~/lib/photos';
 
 export type CartActionData = {ok: true} | {ok: false; error: string};
 
@@ -64,7 +65,7 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
 
   return (
     <div className="cart-page">
-      <h1 className="display">Your cart</h1>
+      <h1>Your cart</h1>
       {actionData && !actionData.ok && (
         <p className="add-status" role="alert" data-error>
           {actionData.error}
@@ -75,7 +76,7 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
         <div className="cart-empty">
           <p>Your cart is empty.</p>
           <p>
-            <Link className="ribbon-button" to="/#build">
+            <Link className="button button-main" to="/#build">
               Build a box
             </Link>
           </p>
@@ -85,10 +86,9 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
           <ul className="cart-boxes">
             {cart.boxes.map(({id, box}) => (
               <li key={id} className="cart-box">
-                <BoxScene
-                  className="cart-art"
-                  label={boxName(box.selection)}
-                  slots={box.lines.map((l) => ({key: l.item.handle, art: l.item.art, shown: true}))}
+                <Photo
+                  className="cart-photo"
+                  photo={box.selection.pet === 'cat' ? PHOTOS.catPick : PHOTOS.dogPick}
                 />
                 <div>
                   <h2>{boxName(box.selection)}</h2>
@@ -131,12 +131,12 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
               First delivery <strong>{formatCents(cart.totalCents)}</strong>
             </p>
             {cart.checkoutUrl ? (
-              <a className="ribbon-button" href={cart.checkoutUrl}>
+              <a className="button button-main" href={cart.checkoutUrl}>
                 Go to checkout
               </a>
             ) : (
               <>
-                <button type="button" className="ribbon-button" disabled>
+                <button type="button" className="button button-main" disabled>
                   Go to checkout
                 </button>
                 <p className="sample-note">

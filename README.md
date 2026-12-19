@@ -84,8 +84,9 @@ Deploy to Oxygen with `npx shopify hydrogen deploy`.
 
 ## Credits
 
-Type is [Familjen Grotesk](https://fonts.google.com/specimen/Familjen+Grotesk) under the
-SIL Open Font License (`app/assets/fonts/OFL.txt`). Illustrations are original SVG.
+Type is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) under the SIL Open
+Font License (`app/assets/fonts/OFL-schibsted-grotesk.txt`). Photographs are CC0 stand-ins from
+Wikimedia Commons (originally on Unsplash); `app/lib/photos.ts` lists each one with its source.
 
 ## Deploy to Netlify (free, public)
 
