@@ -86,3 +86,13 @@ Deploy to Oxygen with `npx shopify hydrogen deploy`.
 
 Type is [Familjen Grotesk](https://fonts.google.com/specimen/Familjen+Grotesk) under the
 SIL Open Font License (`app/assets/fonts/OFL.txt`). Illustrations are original SVG.
+
+## Deploy to Netlify (free, public)
+
+The storefront runs on Netlify's free plan as an edge function, with the bundled sample catalog.
+`netlify.toml` and `netlify/edge-functions/storefront.js` hold the whole setup.
+
+1. In Netlify, choose **Add new site → Import an existing project → GitHub**, and pick this repository.
+2. Keep the build settings that `netlify.toml` fills in.
+3. Under **Environment variables**, add `SESSION_SECRET` with a random value of at least 32 characters (`openssl rand -hex 32`).
+4. Deploy. Checkout stays off until a Shopify store is connected.
