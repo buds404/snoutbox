@@ -1,10 +1,14 @@
 import {describe, expect, it} from 'vitest';
 import {
+  boxName,
   deliveriesPerYear,
+  emptySelection,
   formatCents,
+  matchingPreset,
   parseBoxSelection,
   presetSelection,
   priceBox,
+  selectionFields,
 } from '~/lib/box';
 import {localCatalog} from '~/lib/catalog/local';
 
@@ -18,13 +22,13 @@ function form(fields: [string, string][]) {
 }
 
 describe('parseBoxSelection', () => {
-  it('accepts a valid dog box and keeps catalog order', () => {
+  it('accepts a mixed dog and cat box, keeps catalog order and fills default sizes', () => {
     const result = parseBoxSelection(
       form([
-        ['pet', 'dog'],
-        ['size', 'l'],
-        ['item', 'dental-chews'],
+        ['item', 'pine-pellet-litter'],
         ['item', 'compostable-waste-bags'],
+        ['pack.compostable-waste-bags', '180'],
+        ['qty.pine-pellet-litter', '2'],
         ['plan', PLAN_4],
       ]),
       localCatalog,
@@ -32,112 +36,107 @@ describe('parseBoxSelection', () => {
     expect(result).toEqual({
       ok: true,
       selection: {
-        pet: 'dog',
-        size: 'l',
-        items: ['compostable-waste-bags', 'dental-chews'],
-        qty: {'compostable-waste-bags': 1, 'dental-chews': 1},
+        items: ['compostable-waste-bags', 'pine-pellet-litter'],
+        qty: {'compostable-waste-bags': 1, 'pine-pellet-litter': 2},
+        pack: {'compostable-waste-bags': '180', 'pine-pellet-litter': '5'},
         planId: PLAN_4,
       },
     });
   });
 
-  it('ignores a size sent with a cat box', () => {
-    const result = parseBoxSelection(
-      form([
-        ['pet', 'cat'],
-        ['size', 'l'],
-        ['item', 'pine-pellet-litter'],
-        ['plan', PLAN_4],
-      ]),
-      localCatalog,
-    );
-    expect(result.ok && result.selection.size).toBeNull();
-  });
-
   it.each([
-    [[['pet', 'hamster']], 'Choose a dog or a cat box.'],
-    [[['pet', 'dog'], ['size', 'xl']], 'Choose your dog’s size.'],
-    [[['pet', 'dog'], ['size', 'm'], ['plan', PLAN_4]], 'Pick at least one item for the box.'],
+    [[['plan', PLAN_4]], 'Pick at least one item for the box.'],
+    [[['item', '<script>'], ['plan', PLAN_4]], 'One of the items isn’t available any more.'],
     [
-      [['pet', 'dog'], ['size', 'm'], ['item', 'pine-pellet-litter'], ['plan', PLAN_4]],
-      'One of the items isn’t available for this box.',
-    ],
-    [
-      [['pet', 'dog'], ['size', 'm'], ['item', '<script>'], ['plan', PLAN_4]],
-      'One of the items isn’t available for this box.',
-    ],
-    [
-      [['pet', 'dog'], ['size', 'm'], ['item', 'paw-balm'], ['qty.paw-balm', '4'], ['plan', PLAN_4]],
+      [['item', 'paw-balm'], ['qty.paw-balm', '4'], ['plan', PLAN_4]],
       'Choose between 1 and 3 of each item.',
     ],
     [
-      [['pet', 'dog'], ['size', 'm'], ['item', 'paw-balm'], ['qty.paw-balm', '1.5'], ['plan', PLAN_4]],
+      [['item', 'paw-balm'], ['qty.paw-balm', '1.5'], ['plan', PLAN_4]],
       'Choose between 1 and 3 of each item.',
     ],
     [
-      [['pet', 'dog'], ['size', 'm'], ['item', 'paw-balm'], ['plan', 'gid://shopify/SellingPlan/1']],
+      [['item', 'paw-balm'], ['pack.paw-balm', '999'], ['plan', PLAN_4]],
+      'Choose a size for Paw balm.',
+    ],
+    [
+      [['item', 'paw-balm'], ['plan', 'gid://shopify/SellingPlan/1']],
       'Choose how often the box arrives.',
     ],
   ] as [[string, string][], string][])('rejects %j', (fields, error) => {
     expect(parseBoxSelection(form(fields), localCatalog)).toEqual({ok: false, error});
   });
+
+  it('round-trips through selectionFields', () => {
+    const selection = presetSelection('big-dog', localCatalog);
+    const parsed = parseBoxSelection(selectionFields(selection), localCatalog);
+    expect(parsed).toEqual({ok: true, selection});
+  });
 });
 
 describe('priceBox', () => {
-  it('reads quantities from the form', () => {
-    const result = parseBoxSelection(
-      form([
-        ['pet', 'cat'],
-        ['item', 'pine-pellet-litter'],
-        ['qty.pine-pellet-litter', '3'],
-        ['plan', PLAN_4],
-      ]),
+  it('prices each item at its chosen size, with the subscription saving', () => {
+    const box = priceBox(
+      {
+        items: ['compostable-waste-bags', 'paw-balm'],
+        pack: {'compostable-waste-bags': '60'},
+        planId: PLAN_4,
+      },
       localCatalog,
-    );
-    expect(result.ok && result.selection.qty).toEqual({'pine-pellet-litter': 3});
-  });
-
-  it('prices a medium dog box with the subscription saving', () => {
-    const selection = {
-      pet: 'dog' as const,
-      size: 'm' as const,
-      items: ['compostable-waste-bags', 'oat-aloe-shampoo-refill', 'dental-chews', 'paw-balm'],
-      planId: PLAN_4,
-    };
-    const box = priceBox(selection, localCatalog)!;
-    // 9 + 12 + 16 + 7 = 44, minus 10%
-    expect(box.subtotalCents).toBe(4400);
-    expect(box.discountCents).toBe(440);
-    expect(box.totalCents).toBe(3960);
+    )!;
+    // 60 bags at 6 + default 60 g balm at 7 = 13, minus 10%
+    expect(box.subtotalCents).toBe(1300);
+    expect(box.discountCents).toBe(130);
+    expect(box.totalCents).toBe(1170);
     expect(box.deliveriesPerYear).toBe(13);
-    expect(box.perMonthCents).toBe(Math.round((3960 * 52) / 4 / 12));
+    expect(box.perMonthCents).toBe(Math.round((1170 * 52) / 4 / 12));
   });
 
-  it('uses the size variant for sized items', () => {
-    const large = priceBox(presetSelection('big-dog', localCatalog), localCatalog)!;
-    const chews = large.lines.find((l) => l.item.handle === 'dental-chews')!;
-    expect(chews.variant.detail).toBe('30 large chews');
+  it('uses the preset’s pack sizes', () => {
+    const big = priceBox(presetSelection('big-dog', localCatalog), localCatalog)!;
+    const chews = big.lines.find((l) => l.item.handle === 'dental-chews')!;
+    expect(chews.variant.detail).toBe('Large dog');
+    expect(chews.quantity).toBe(2);
   });
 
   it('multiplies each line by its quantity', () => {
     const box = priceBox(presetSelection('cat', localCatalog), localCatalog)!;
-    // litter 16 x 2 + liners 6 + treats 8 = 46, minus 10%
-    expect(box.subtotalCents).toBe(4600);
-    expect(box.totalCents).toBe(4140);
+    // 10 kg litter 28 + liners 6 + treats 8 = 42, minus 10%
+    expect(box.subtotalCents).toBe(4200);
+    expect(box.totalCents).toBe(3780);
   });
 
   it('refuses a quantity above the limit', () => {
     expect(
       priceBox(
-        {pet: 'cat', size: null, items: ['pine-pellet-litter'], qty: {'pine-pellet-litter': 9}, planId: PLAN_4},
+        {items: ['pine-pellet-litter'], qty: {'pine-pellet-litter': 9}, planId: PLAN_4},
         localCatalog,
       ),
     ).toBeNull();
   });
 
   it('returns null for a selection that no longer matches the catalog', () => {
+    expect(priceBox({items: ['gone'], planId: PLAN_8}, localCatalog)).toBeNull();
     expect(
-      priceBox({pet: 'cat', size: null, items: ['paw-balm'], planId: PLAN_8}, localCatalog),
+      priceBox({items: ['paw-balm'], pack: {'paw-balm': 'huge'}, planId: PLAN_8}, localCatalog),
+    ).toBeNull();
+  });
+});
+
+describe('boxes and presets', () => {
+  it('names a box from what is in it', () => {
+    expect(boxName(emptySelection(localCatalog), localCatalog)).toBe('Your box');
+    expect(boxName({items: ['paw-balm']}, localCatalog)).toBe('Dog box');
+    expect(boxName({items: ['paw-balm', 'pine-pellet-litter']}, localCatalog)).toBe(
+      'Dog and cat box',
+    );
+  });
+
+  it('recognises a preset until it changes', () => {
+    const cat = presetSelection('cat', localCatalog);
+    expect(matchingPreset(cat, localCatalog)).toBe('cat');
+    expect(
+      matchingPreset({...cat, pack: {...cat.pack, 'pine-pellet-litter': '5'}}, localCatalog),
     ).toBeNull();
   });
 });

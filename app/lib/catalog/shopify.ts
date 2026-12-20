@@ -4,7 +4,6 @@ import type {
   BoxVariant,
   Catalog,
   DeliveryPlan,
-  DogSize,
   ItemArt,
   Pet,
 } from './types';
@@ -14,8 +13,9 @@ import type {
  *
  * Products tagged `snoutbox` make up the box. Each one carries three
  * metafields (snoutbox.pet, snoutbox.art, snoutbox.refill) and belongs to the
- * "Snoutbox delivery" selling plan group. Dog items use a Size option with
- * Small, Medium and Large values.
+ * "Snoutbox delivery" selling plan group. Each variant is one pack size; the
+ * variant title is what customers see, such as "120 bags". The cheapest
+ * available variant is the one a new box starts with.
  */
 export const SNOUTBOX_CATALOG_QUERY = `#graphql
   query SnoutboxCatalog($country: CountryCode, $language: LanguageCode)
@@ -34,7 +34,7 @@ export const SNOUTBOX_CATALOG_QUERY = `#graphql
         refill: metafield(namespace: "snoutbox", key: "refill") {
           value
         }
-        variants(first: 5) {
+        variants(first: 6) {
           nodes {
             id
             title
@@ -42,10 +42,6 @@ export const SNOUTBOX_CATALOG_QUERY = `#graphql
             price {
               amount
               currencyCode
-            }
-            selectedOptions {
-              name
-              value
             }
           }
         }
@@ -85,7 +81,17 @@ const ARTS: readonly ItemArt[] = [
   'treats',
   'foam',
 ];
-const SIZE_VALUES: Record<string, DogSize> = {small: 's', medium: 'm', large: 'l'};
+
+/** A form-safe key from a variant title: "120 bags" becomes "120-bags". */
+export function variantKey(title: string) {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32) || 'one'
+  );
+}
 const INTERVALS = [4, 6, 8] as const;
 
 export async function loadShopifyCatalog(storefront: Storefront): Promise<Catalog> {
@@ -101,19 +107,23 @@ export async function loadShopifyCatalog(storefront: Storefront): Promise<Catalo
     const art = product.art?.value as ItemArt | undefined;
     if ((pet !== 'dog' && pet !== 'cat') || !art || !ARTS.includes(art)) continue;
 
-    const variants: BoxItem['variants'] = {};
+    const variants: BoxVariant[] = [];
     for (const v of product.variants.nodes) {
-      const sizeOption = v.selectedOptions.find((o) => o.name.toLowerCase() === 'size');
-      const key = sizeOption ? SIZE_VALUES[sizeOption.value.toLowerCase()] : 'one';
-      if (!key || v.price.currencyCode !== 'USD') continue;
-      const variant: BoxVariant = {
+      if (v.price.currencyCode !== 'USD') continue;
+      const detail = v.title === 'Default Title' ? '' : v.title;
+      const key = variantKey(detail);
+      if (variants.some((existing) => existing.key === key)) continue;
+      variants.push({
+        key,
         id: v.id,
-        detail: v.title === 'Default Title' ? '' : v.title,
+        detail,
         price: {amount: v.price.amount, currencyCode: 'USD'},
         availableForSale: v.availableForSale,
-      };
-      variants[key] = variant;
+      });
     }
+    variants.sort((a, b) => Number(a.price.amount) - Number(b.price.amount));
+    const startWith = variants.find((v) => v.availableForSale) ?? variants[0];
+    if (!startWith) continue;
 
     for (const group of product.sellingPlanGroups.nodes) {
       for (const plan of group.sellingPlans.nodes) {
@@ -140,6 +150,7 @@ export async function loadShopifyCatalog(storefront: Storefront): Promise<Catalo
       detail: product.description.slice(0, 80),
       art,
       variants,
+      defaultVariant: startWith.key,
       refill: product.refill?.value === 'true',
     });
   }

@@ -10,11 +10,16 @@ sample catalog out of the box and switches to a real store's Storefront API with
 
 ## What's in it
 
-- **Ready-made boxes.** Three boxes on the home page go to the cart in one tap, or open in the
-  builder to change.
-- **Box builder (`/build`).** Pick a dog or cat, the dog's size, the items (1 to 3 of each, from our
-  pick or an empty box) and a delivery interval. The price updates live, and choices are kept in the
-  URL so a refresh or shared link restores them. On phones a fixed bar keeps price and button in view.
+- **One box for any pet.** Mix dog and cat products in the same box. Three ready-made boxes are
+  optional starting points: add one as it is, or customise it.
+- **Pack sizes.** Every product has sizes (60, 120 or 180 bags, for example), each its own Shopify
+  variant with its own price.
+- **Box builder (`/build`).** Choose items, sizes, counts (1 to 3 of each) and a delivery interval.
+  The price updates live, and choices are kept in the URL so a refresh or shared link restores them.
+  On phones a fixed bar keeps price and button in view.
+- **Products page (`/products`).** Everything in the range, filtered by pet, with sizes and prices.
+- **Editable cart.** Change a product's size or count, or the delivery interval, right in the cart,
+  or reopen a box in the builder. Every change is re-validated and re-priced on the server.
 - **Subscriptions modeled on Shopify selling plans.** Each delivery interval is a `SellingPlan`
   with a percentage price adjustment, and every cart line carries its `sellingPlanId`.
 - **Cart with server-side validation.** The builder is a plain HTML form that posts to a
@@ -37,8 +42,9 @@ app/
   components/            Builder, product tile, header and footer
   routes/
     _index.tsx           Home page
-    build.tsx            Box builder
-    cart.tsx             Cart page and the add/remove action
+    build.tsx            Box builder (also edits a box from the cart)
+    products.tsx         Products page
+    cart.tsx             Cart page and its add, edit, replace and remove actions
 tests/                   Vitest unit tests for pricing, validation and the cart
 ```
 
@@ -66,7 +72,8 @@ npm run build
 1. In the store, create the products and tag them `snoutbox`. Add three product metafields:
    `snoutbox.pet` (`dog` or `cat`), `snoutbox.art` (one of `bags`, `pouch`, `chews`, `balm`,
    `litter`, `liners`, `treats`, `foam`) and `snoutbox.refill` (`true` for refill items).
-   Dog items that come in sizes use a `Size` option with `Small`, `Medium` and `Large`.
+   Give each pack size its own variant, titled the way customers read it (`60 bags`, `120 bags`).
+   A new box starts with the cheapest one in stock.
 2. Install a subscriptions app and add every product to one selling plan group with plans
    whose first option is the interval in weeks (`4`, `6` or `8`).
 3. Link the storefront with `npx shopify hydrogen link` and set

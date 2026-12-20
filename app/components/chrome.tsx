@@ -2,8 +2,8 @@ import {Link, NavLink} from 'react-router';
 import {PHOTOS} from '~/lib/photos';
 
 const NAV = [
-  {to: '/build?pet=dog', label: 'Dog box'},
-  {to: '/build?pet=cat', label: 'Cat box'},
+  {to: '/products', label: 'Products'},
+  {to: '/build', label: 'Build a box'},
   {to: '/#how', label: 'How it works'},
   {to: '/#faq', label: 'FAQ'},
 ];
@@ -65,10 +65,10 @@ export function SiteFooter() {
         <p className="wordmark">snoutbox</p>
         <ul>
           <li>
-            <Link to="/build?pet=dog">Build a dog box</Link>
+            <Link to="/products">Products</Link>
           </li>
           <li>
-            <Link to="/build?pet=cat">Build a cat box</Link>
+            <Link to="/build">Build a box</Link>
           </li>
           <li>
             <Link to="/#faq">FAQ</Link>

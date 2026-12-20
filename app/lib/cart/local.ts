@@ -60,6 +60,19 @@ export function createLocalCart(session: HydrogenSession, catalog: Catalog): Car
       return {ok: true};
     },
 
+    async replaceBox(boxId, selection) {
+      const stored = readStored(session);
+      const index = stored.findIndex((b) => b.id === boxId);
+      if (index === -1) return {ok: false, error: 'That box is no longer in your cart.'};
+      if (!priceBox(selection, catalog)) {
+        return {ok: false, error: 'This box can’t be priced right now. Try again.'};
+      }
+      const next = [...stored];
+      next[index] = {id: boxId, selection};
+      session.set(SESSION_KEY, next);
+      return {ok: true};
+    },
+
     async removeBox(boxId) {
       const stored = readStored(session);
       const next = stored.filter((b) => b.id !== boxId);
