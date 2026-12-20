@@ -985,9 +985,12 @@ ol {
   gap: 2rem 1rem;
 }
 .product-item {
+  /* Each card spans four shared rows (image, text, sizes, price), so the
+     same row lines up across a line of cards whatever its content. */
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 0.85rem;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0.85rem;
   scroll-margin-top: 7rem;
 }
 .product-item:target .product-tile {
@@ -1012,8 +1015,15 @@ ol {
   font-size: 0.875rem;
 }
 .product-item-form {
-  display: grid;
-  gap: 0.85rem;
+  display: contents;
+}
+.product-item .packs,
+.product-one-size {
+  align-self: start;
+  align-content: start;
+}
+.product-item-buy {
+  align-self: end;
 }
 .product-one-size {
   display: flex;
@@ -1326,12 +1336,15 @@ ol {
   }
   .product-item {
     grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-row: auto;
     grid-template-rows: auto;
     gap: 0.85rem 1rem;
     padding-block: 1.25rem;
     border-bottom: 1px solid var(--line);
   }
-  .product-item-form {
+  .product-item .packs,
+  .product-one-size,
+  .product-item-buy {
     grid-column: 1 / -1;
   }
   .cart-box {
