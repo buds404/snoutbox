@@ -11,7 +11,7 @@ import {
 } from 'react-router';
 import type {Route} from './+types/root';
 import fontUrl from '~/assets/fonts/schibsted-grotesk-400.woff2?url';
-import displayFontUrl from '~/assets/fonts/schibsted-grotesk-800.woff2?url';
+import displayFontUrl from '~/assets/fonts/schibsted-grotesk-700.woff2?url';
 import appStyles from '~/styles/app.css?url';
 import {getCatalog} from '~/lib/catalog';
 import {getCart} from '~/lib/cart';

@@ -10,9 +10,11 @@ sample catalog out of the box and switches to a real store's Storefront API with
 
 ## What's in it
 
-- **Box builder.** Pick a dog or cat, the dog's size, the items and a delivery interval. The
-  illustrated box packs and unpacks as items change, and the price updates live. Choices are
-  kept in the URL so a refresh or shared link restores them.
+- **Ready-made boxes.** Three boxes on the home page go to the cart in one tap, or open in the
+  builder to change.
+- **Box builder (`/build`).** Pick a dog or cat, the dog's size, the items (1 to 3 of each, from our
+  pick or an empty box) and a delivery interval. The price updates live, and choices are kept in the
+  URL so a refresh or shared link restores them. On phones a fixed bar keeps price and button in view.
 - **Subscriptions modeled on Shopify selling plans.** Each delivery interval is a `SellingPlan`
   with a percentage price adjustment, and every cart line carries its `sellingPlanId`.
 - **Cart with server-side validation.** The builder is a plain HTML form that posts to a
@@ -32,9 +34,10 @@ app/
     catalog/             Catalog types, local sample data, Storefront API adapter
     cart/                Cart service: session-cookie cart and Shopify cart adapter
     context.ts           Hydrogen context per request
-  components/            Builder, illustrations, header and footer
+  components/            Builder, product tile, header and footer
   routes/
-    _index.tsx           Home page and builder
+    _index.tsx           Home page
+    build.tsx            Box builder
     cart.tsx             Cart page and the add/remove action
 tests/                   Vitest unit tests for pricing, validation and the cart
 ```
@@ -85,8 +88,9 @@ Deploy to Oxygen with `npx shopify hydrogen deploy`.
 ## Credits
 
 Type is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) under the SIL Open
-Font License (`app/assets/fonts/OFL-schibsted-grotesk.txt`). Photographs are CC0 stand-ins from
+Font License (`app/assets/fonts/OFL-schibsted-grotesk.txt`). Pet photographs are CC0 stand-ins from
 Wikimedia Commons (originally on Unsplash); `app/lib/photos.ts` lists each one with its source.
+Product images are concept renders made in Figma for this portfolio piece, not real packshots.
 
 ## Deploy to Netlify (free, public)
 
