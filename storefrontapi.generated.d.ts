@@ -44,12 +44,7 @@ export type SnoutboxCatalogQuery = {
             Pick<
               StorefrontAPI.ProductVariant,
               'id' | 'title' | 'availableForSale'
-            > & {
-              price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
-              selectedOptions: Array<
-                Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
-              >;
-            }
+            > & {price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>}
           >;
         };
         sellingPlanGroups: {
@@ -77,7 +72,7 @@ export type SnoutboxCatalogQuery = {
 };
 
 interface GeneratedQueryTypes {
-  '#graphql\n  query SnoutboxCatalog($country: CountryCode, $language: LanguageCode)\n  @inContext(country: $country, language: $language) {\n    products(first: 30, query: "tag:snoutbox", sortKey: CREATED_AT) {\n      nodes {\n        handle\n        title\n        description\n        pet: metafield(namespace: "snoutbox", key: "pet") {\n          value\n        }\n        art: metafield(namespace: "snoutbox", key: "art") {\n          value\n        }\n        refill: metafield(namespace: "snoutbox", key: "refill") {\n          value\n        }\n        variants(first: 5) {\n          nodes {\n            id\n            title\n            availableForSale\n            price {\n              amount\n              currencyCode\n            }\n            selectedOptions {\n              name\n              value\n            }\n          }\n        }\n        sellingPlanGroups(first: 1) {\n          nodes {\n            sellingPlans(first: 5) {\n              nodes {\n                id\n                name\n                options {\n                  name\n                  value\n                }\n                priceAdjustments {\n                  adjustmentValue {\n                    ... on SellingPlanPercentagePriceAdjustment {\n                      adjustmentPercentage\n                    }\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n': {
+  '#graphql\n  query SnoutboxCatalog($country: CountryCode, $language: LanguageCode)\n  @inContext(country: $country, language: $language) {\n    products(first: 30, query: "tag:snoutbox", sortKey: CREATED_AT) {\n      nodes {\n        handle\n        title\n        description\n        pet: metafield(namespace: "snoutbox", key: "pet") {\n          value\n        }\n        art: metafield(namespace: "snoutbox", key: "art") {\n          value\n        }\n        refill: metafield(namespace: "snoutbox", key: "refill") {\n          value\n        }\n        variants(first: 6) {\n          nodes {\n            id\n            title\n            availableForSale\n            price {\n              amount\n              currencyCode\n            }\n          }\n        }\n        sellingPlanGroups(first: 1) {\n          nodes {\n            sellingPlans(first: 5) {\n              nodes {\n                id\n                name\n                options {\n                  name\n                  value\n                }\n                priceAdjustments {\n                  adjustmentValue {\n                    ... on SellingPlanPercentagePriceAdjustment {\n                      adjustmentPercentage\n                    }\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n': {
     return: SnoutboxCatalogQuery;
     variables: SnoutboxCatalogQueryVariables;
   };

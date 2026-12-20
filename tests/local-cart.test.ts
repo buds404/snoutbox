@@ -23,7 +23,7 @@ describe('local cart', () => {
 
     const {boxes, totalCents, checkoutUrl} = await cart.get();
     expect(boxes).toHaveLength(1);
-    expect(totalCents).toBe(4140);
+    expect(totalCents).toBe(3780);
     expect(checkoutUrl).toBeNull();
 
     expect(await cart.removeBox(boxes[0]!.id)).toEqual({ok: true});
@@ -39,11 +39,25 @@ describe('local cart', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('replaces a box in place', async () => {
+    const cart = createLocalCart(memorySession(), localCatalog);
+    await cart.addBox(presetSelection('small-dog', localCatalog));
+    await cart.addBox(presetSelection('cat', localCatalog));
+    const [first] = (await cart.get()).boxes;
+    const edited = {...first!.box.selection, qty: {...first!.box.selection.qty, 'dental-chews': 3}};
+
+    expect(await cart.replaceBox(first!.id, edited)).toEqual({ok: true});
+    const {boxes} = await cart.get();
+    expect(boxes.map((b) => b.id)[0]).toBe(first!.id);
+    expect(boxes[0]!.box.lines.find((l) => l.item.handle === 'dental-chews')!.quantity).toBe(3);
+    expect((await cart.replaceBox('nope', edited)).ok).toBe(false);
+  });
+
   it('drops stored entries that are malformed or no longer valid', async () => {
     const session = memorySession({
       'snoutbox-cart': [
         {id: 'a', selection: presetSelection('cat', localCatalog)},
-        {id: 'b', selection: {pet: 'cat', size: null, items: ['gone'], planId: 'x'}},
+        {id: 'b', selection: {items: ['gone'], planId: 'x'}},
         {id: 3, selection: null},
         'junk',
       ],

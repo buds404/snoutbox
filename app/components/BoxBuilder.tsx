@@ -1,19 +1,21 @@
-import {Link, useFetcher} from 'react-router';
+import {useEffect, useState} from 'react';
+import {Link, useFetcher, useNavigate} from 'react-router';
 import {
   MAX_PER_ITEM,
-  SIZE_LABELS,
+  PRESETS,
+  PRESET_KEYS,
   boxName,
   emptySelection,
   formatCents,
-  isReadyMade,
+  matchingPreset,
+  presetSelection,
   quantityOf,
-  readyMadeFor,
-  variantFor,
+  toCents,
+  variantOf,
   type BoxSelection,
   type PricedBox,
 } from '~/lib/box';
-import type {Catalog, DogSize, Pet} from '~/lib/catalog/types';
-import {PHOTOS} from '~/lib/photos';
+import type {BoxItem, Catalog, Pet} from '~/lib/catalog/types';
 import {PRODUCT_NOTES} from '~/lib/products';
 import type {CartActionData} from '~/routes/cart';
 import {AddBoxStatus} from './AddBoxStatus';
@@ -24,40 +26,43 @@ interface Props {
   selection: BoxSelection;
   priced: PricedBox | null;
   onChange: (next: BoxSelection) => void;
+  /** Set when editing a box that is already in the cart. */
+  editingId?: string | null;
+  /** Which products to list first: everything, or one pet's. */
+  initialFilter?: Pet | 'all';
 }
 
-const PETS = [
-  {pet: 'dog', label: 'Dog', photo: PHOTOS.dogPick},
-  {pet: 'cat', label: 'Cat', photo: PHOTOS.catPick},
-] as const;
-
-const SIZE_SHORT: Record<DogSize, string> = {s: 'Small', m: 'Medium', l: 'Large'};
-const SIZE_HINT: Record<DogSize, string> = {s: 'Up to 10 kg', m: '10 to 25 kg', l: 'Over 25 kg'};
+const FILTERS: {value: Pet | 'all'; label: string}[] = [
+  {value: 'all', label: 'All'},
+  {value: 'dog', label: 'Dog'},
+  {value: 'cat', label: 'Cat'},
+];
 
 /**
- * Builds one box: pet and size, items with quantities, delivery interval.
- * The box starts as our pick or empty; the price stays in view the whole
- * time (a side panel on wide screens, a bar along the bottom on phones).
+ * Builds one box from any products, for a dog, a cat or both. A ready-made
+ * box is only a starting point. Each item has a pack size and a 1 to 3
+ * count, and the price stays in view the whole time (a side panel on wide
+ * screens, a bar along the bottom on phones).
  */
-export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
-  const fetcher = useFetcher<CartActionData>({key: 'add-box-builder'});
-  const items = catalog.items.filter((i) => i.pet === selection.pet);
+export function BoxBuilder({catalog, selection, priced, onChange, editingId, initialFilter = 'all'}: Props) {
+  const fetcher = useFetcher<CartActionData>({key: editingId ? `edit-${editingId}` : 'add-box-builder'});
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState<Pet | 'all'>(initialFilter);
+  useEffect(() => setFilter(initialFilter), [initialFilter]);
+
   const busy = fetcher.state !== 'idle';
-  const empty = selection.items.length === 0;
-  const readyMade = !empty && isReadyMade(selection, catalog);
+  const preset = selection.items.length ? matchingPreset(selection, catalog) : null;
   const count = selection.items.reduce((n, h) => n + quantityOf(selection, h), 0);
+  const shown = catalog.items.filter((i) => filter === 'all' || i.pet === filter);
+  const hiddenInBox = selection.items.filter((h) => !shown.some((i) => i.handle === h)).length;
 
-  const setPet = (pet: Pet) => {
-    if (pet === selection.pet) return;
-    const next = empty ? emptySelection(pet, catalog) : readyMadeFor(pet, null, catalog);
-    onChange({...next, planId: selection.planId});
-  };
+  // After saving an edited box, go back to the cart.
+  const saved = editingId && fetcher.state === 'idle' && fetcher.data?.ok === true;
+  useEffect(() => {
+    if (saved) void navigate('/cart');
+  }, [saved, navigate]);
 
-  const setSize = (size: DogSize) => {
-    // Our pick follows the size; a box the customer built keeps its items.
-    if (readyMade) onChange({...readyMadeFor('dog', size, catalog), planId: selection.planId});
-    else onChange({...selection, size});
-  };
+  const startFrom = (next: BoxSelection) => onChange({...next, planId: selection.planId});
 
   const setQuantity = (handle: string, next: number) => {
     const qty = {...selection.qty};
@@ -71,12 +76,16 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
     }
     onChange({
       ...selection,
-      items: items.filter((i) => wanted.has(i.handle)).map((i) => i.handle),
+      items: catalog.items.filter((i) => wanted.has(i.handle)).map((i) => i.handle),
       qty,
     });
   };
 
-  const added = fetcher.state === 'idle' && fetcher.data?.ok === true;
+  const setPack = (handle: string, key: string) =>
+    onChange({...selection, pack: {...selection.pack, [handle]: key}});
+
+  const added = !editingId && fetcher.state === 'idle' && fetcher.data?.ok === true;
+  const label = editingId ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Adding…' : 'Add box to cart';
   const submit = (
     <button
       type="submit"
@@ -84,142 +93,91 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
       disabled={!priced || busy}
       aria-busy={busy || undefined}
     >
-      {busy ? 'Adding…' : 'Add box to cart'}
+      {label}
     </button>
   );
 
   return (
     <fetcher.Form method="post" action="/cart" className="builder">
-      <input type="hidden" name="intent" value="add" />
+      <input type="hidden" name="intent" value={editingId ? 'replace' : 'add'} />
+      {editingId && <input type="hidden" name="boxId" value={editingId} />}
       <input type="hidden" name="plan" value={selection.planId} />
-      {selection.size && <input type="hidden" name="size" value={selection.size} />}
       {selection.items.map((handle) => (
         <span key={handle} hidden>
           <input type="hidden" name="item" value={handle} />
           <input type="hidden" name={`qty.${handle}`} value={quantityOf(selection, handle)} />
+          {selection.pack?.[handle] && (
+            <input type="hidden" name={`pack.${handle}`} value={selection.pack[handle]} />
+          )}
         </span>
       ))}
 
       <div className="builder-main">
-        <fieldset className="field">
-          <legend>Your pet</legend>
-          <div className="pet-toggle">
-            {PETS.map(({pet, label, photo}) => (
-              <label key={pet} className="pet-option">
-                <input
-                  type="radio"
-                  name="pet"
-                  value={pet}
-                  checked={selection.pet === pet}
-                  onChange={() => setPet(pet)}
-                />
-                <img src={photo.src} alt="" width={96} height={96} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {selection.pet === 'dog' && (
-          <fieldset className="field">
-            <legend>Size</legend>
-            <div className="choice-grid three">
-              {(Object.keys(SIZE_LABELS) as DogSize[]).map((size) => (
-                <label key={size} className="choice">
-                  <input
-                    type="radio"
-                    name="size-choice"
-                    value={size}
-                    checked={selection.size === size}
-                    onChange={() => setSize(size)}
-                  />
-                  <span>
-                    <strong>{SIZE_SHORT[size]}</strong>
-                    <small>{SIZE_HINT[size]}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-
-        <fieldset className="field">
-          <legend>What goes in</legend>
-          <div className="start-toggle" role="group" aria-label="Start from">
+        <div className="field">
+          <p className="field-label" id="start-label">
+            Start from
+          </p>
+          <div className="chip-row" role="group" aria-labelledby="start-label">
             <button
               type="button"
-              aria-pressed={readyMade}
-              onClick={() =>
-                onChange({...readyMadeFor(selection.pet, selection.size, catalog), planId: selection.planId})
-              }
-            >
-              Our pick
-            </button>
-            <button
-              type="button"
-              aria-pressed={empty}
-              onClick={() =>
-                onChange({
-                  ...emptySelection(selection.pet, catalog),
-                  size: selection.size,
-                  planId: selection.planId,
-                })
-              }
+              className="chip"
+              aria-pressed={selection.items.length === 0}
+              onClick={() => startFrom(emptySelection(catalog))}
             >
               Empty box
             </button>
+            {PRESET_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className="chip"
+                aria-pressed={preset === key}
+                onClick={() => startFrom(presetSelection(key, catalog))}
+              >
+                {PRESETS[key].name}
+              </button>
+            ))}
           </div>
-          <ul className="pick-list">
-            {items.map((item) => {
-              const variant = variantFor(item, selection.size);
-              if (!variant) return null;
-              const n = quantityOf(selection, item.handle);
-              return (
-                <li key={item.handle} className="pick" data-in={n > 0 || undefined}>
-                  <ProductTile item={item} className="pick-img" />
-                  <div className="pick-text">
-                    <p className="pick-name">{item.title}</p>
-                    <p className="pick-meta">
-                      {variant.detail} · {formatCents(Math.round(Number(variant.price.amount) * 100))}
-                    </p>
-                    <p className="pick-note">{PRODUCT_NOTES[item.art]}</p>
-                  </div>
-                  <div className="pick-action">
-                    {n === 0 ? (
-                      <button
-                        type="button"
-                        className="add-button"
-                        onClick={() => setQuantity(item.handle, 1)}
-                        aria-label={`Add ${item.title}`}
-                      >
-                        Add
-                      </button>
-                    ) : (
-                      <span className="stepper">
-                        <button
-                          type="button"
-                          onClick={() => setQuantity(item.handle, n - 1)}
-                          aria-label={n === 1 ? `Remove ${item.title}` : `One fewer ${item.title}`}
-                        >
-                          −
-                        </button>
-                        <output aria-label={`${n} ${item.title}`}>{n}</output>
-                        <button
-                          type="button"
-                          onClick={() => setQuantity(item.handle, n + 1)}
-                          disabled={n >= MAX_PER_ITEM}
-                          aria-label={`One more ${item.title}`}
-                        >
-                          +
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+        </div>
+
+        <div className="field">
+          <div className="field-head">
+            <h2 className="field-label" id="items-label">
+              What goes in
+            </h2>
+            <div className="segmented" role="group" aria-label="Show products for">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={filter === f.value}
+                  onClick={() => setFilter(f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul className="pick-list" aria-labelledby="items-label">
+            {shown.map((item) => (
+              <PickRow
+                key={item.handle}
+                item={item}
+                selection={selection}
+                onQuantity={setQuantity}
+                onPack={setPack}
+              />
+            ))}
           </ul>
-        </fieldset>
+          {hiddenInBox > 0 && (
+            <p className="pick-hidden">
+              {hiddenInBox} more {hiddenInBox === 1 ? 'item is' : 'items are'} in your box.{' '}
+              <button type="button" className="text-button" onClick={() => setFilter('all')}>
+                Show all
+              </button>
+            </p>
+          )}
+        </div>
 
         <fieldset className="field">
           <legend>Deliver every</legend>
@@ -244,7 +202,7 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
       </div>
 
       <aside className="summary" aria-label="Your box">
-        <h2 className="summary-title">{boxName(selection)}</h2>
+        <h2 className="summary-title">{preset ? PRESETS[preset].name : boxName(selection, catalog)}</h2>
         <div aria-live="polite" className="summary-body">
           {priced ? (
             <>
@@ -254,8 +212,9 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
                     <span>
                       {quantity > 1 ? `${quantity} × ` : ''}
                       {item.title}
+                      <small>{variant.detail}</small>
                     </span>
-                    <span>{formatCents(Math.round(Number(variant.price.amount) * 100) * quantity)}</span>
+                    <span>{formatCents(toCents(variant.price) * quantity)}</span>
                   </li>
                 ))}
                 <li className="summary-save">
@@ -273,7 +232,17 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
           )}
         </div>
         {submit}
-        <AddBoxStatus state={fetcher.state} data={fetcher.data} />
+        {editingId && (
+          <Link to="/cart" className="text-link summary-cancel">
+            Cancel
+          </Link>
+        )}
+        <AddBoxStatus state={fetcher.state} data={editingId ? undefined : fetcher.data} />
+        {editingId && fetcher.data?.ok === false && (
+          <p className="add-status" role="alert" data-error>
+            {fetcher.data.error}
+          </p>
+        )}
         <p className="fine">Skip or pause any time. Sample prices for a concept store.</p>
       </aside>
 
@@ -289,5 +258,88 @@ export function BoxBuilder({catalog, selection, priced, onChange}: Props) {
         {submit}
       </div>
     </fetcher.Form>
+  );
+}
+
+function PickRow({
+  item,
+  selection,
+  onQuantity,
+  onPack,
+}: {
+  item: BoxItem;
+  selection: BoxSelection;
+  onQuantity: (handle: string, next: number) => void;
+  onPack: (handle: string, key: string) => void;
+}) {
+  const variant = variantOf(item, selection);
+  if (!variant) return null;
+  const n = quantityOf(selection, item.handle);
+  const packName = `pack-choice-${item.handle}`;
+
+  return (
+    <li className="pick" data-in={n > 0 || undefined}>
+      <ProductTile item={item} className="pick-img" />
+      <div className="pick-text">
+        <p className="pick-name">{item.title}</p>
+        <p className="pick-meta">
+          {variant.detail} · {formatCents(toCents(variant.price))}
+        </p>
+        <p className="pick-note">{PRODUCT_NOTES[item.art]}</p>
+      </div>
+      <div className="pick-action">
+        {n === 0 ? (
+          <button
+            type="button"
+            className="add-button"
+            onClick={() => onQuantity(item.handle, 1)}
+            disabled={!variant.availableForSale}
+            aria-label={`Add ${item.title}`}
+          >
+            {variant.availableForSale ? 'Add' : 'Sold out'}
+          </button>
+        ) : (
+          <span className="stepper">
+            <button
+              type="button"
+              onClick={() => onQuantity(item.handle, n - 1)}
+              aria-label={n === 1 ? `Remove ${item.title}` : `One fewer ${item.title}`}
+            >
+              −
+            </button>
+            <output aria-label={`${n} ${item.title}`}>{n}</output>
+            <button
+              type="button"
+              onClick={() => onQuantity(item.handle, n + 1)}
+              disabled={n >= MAX_PER_ITEM}
+              aria-label={`One more ${item.title}`}
+            >
+              +
+            </button>
+          </span>
+        )}
+      </div>
+      {item.variants.length > 1 && (
+        <fieldset className="packs">
+          <legend className="visually-hidden">{item.title} size</legend>
+          {item.variants.map((v) => (
+            <label key={v.key} className="pack">
+              <input
+                type="radio"
+                name={packName}
+                value={v.key}
+                checked={variant.key === v.key}
+                disabled={!v.availableForSale}
+                onChange={() => onPack(item.handle, v.key)}
+              />
+              <span>
+                {v.detail}
+                <small>{formatCents(toCents(v.price))}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </li>
   );
 }

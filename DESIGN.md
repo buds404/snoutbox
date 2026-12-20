@@ -26,9 +26,12 @@ Buttons are pills.
 
 ## Flow
 
-1. Home: a split hero with two buttons (dog box, cat box), two pet doors, a product row per pet,
-   three steps, three ready-made boxes and a short FAQ.
-2. A ready-made box goes straight to the cart, or "Customise" opens it on `/build`.
-3. `/build` asks pet, size, what goes in (our pick or an empty box, each item 1 to 3) and how often.
-   On desktop the summary sits beside it; on phones a fixed bar keeps the price and button in reach.
-4. The cart lists each box with its lines, saving and total.
+1. Home: a split hero (Build your box, See the products), two pet doors, a product row per pet,
+   three steps, three optional ready-made boxes and a short FAQ.
+2. `/products` lists everything, filtered by All, Dog or Cat. Each card has its pack sizes and
+   "Start a box with this".
+3. `/build` makes one box from any mix of products. It starts empty, or from a ready-made box.
+   Each item has a pack size and a 1 to 3 count. On desktop the summary sits beside it; on phones a
+   fixed bar keeps the price and button in reach.
+4. The cart edits each box in place: pack size, count, delivery interval, or "Edit box" to reopen it
+   in the builder. Removing the last item removes the box.

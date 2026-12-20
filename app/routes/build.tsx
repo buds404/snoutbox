@@ -1,22 +1,26 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import type {ShouldRevalidateFunction} from 'react-router';
+import {data, type ShouldRevalidateFunction} from 'react-router';
 import type {Route} from './+types/build';
 import {
+  emptySelection,
+  isPresetKey,
   parseBoxSelection,
   presetSelection,
   priceBox,
-  readyMadeFor,
+  selectionFields,
   type BoxSelection,
-  type PresetKey,
 } from '~/lib/box';
 import {getCatalog} from '~/lib/catalog';
+import type {Pet} from '~/lib/catalog/types';
+import {getCart} from '~/lib/cart';
 import {BoxBuilder} from '~/components/BoxBuilder';
 
-export const meta: Route.MetaFunction = () => [
-  {title: 'Build your box · Snoutbox'},
+export const meta: Route.MetaFunction = ({data}) => [
+  {title: `${data?.editingId ? 'Edit your box' : 'Build your box'} · Snoutbox`},
   {
     name: 'description',
-    content: 'Choose what goes in your dog or cat box and how often it arrives. 10% off every box.',
+    content:
+      'Put any mix of dog and cat care in one box, choose pack sizes and how often it arrives. 10% off every box.',
   },
 ];
 
@@ -24,43 +28,43 @@ export const meta: Route.MetaFunction = () => [
 export const shouldRevalidate: ShouldRevalidateFunction = ({formMethod, defaultShouldRevalidate}) =>
   formMethod ? false : defaultShouldRevalidate;
 
-const PRESETS: PresetKey[] = ['small-dog', 'big-dog', 'cat'];
-
 export async function loader({context, request}: Route.LoaderArgs) {
   const catalog = await getCatalog(context.env, context.storefront);
   const params = new URL(request.url).searchParams;
+  const pet = params.get('pet');
+  const filter: Pet | 'all' = pet === 'dog' || pet === 'cat' ? pet : 'all';
 
-  let initial: BoxSelection;
-  const preset = params.get('preset') as PresetKey | null;
-  if (preset && PRESETS.includes(preset)) {
+  // Editing a box already in the cart.
+  const editId = params.get('edit');
+  if (editId && editId.length <= 64) {
+    const cart = await getCart(context, catalog).get();
+    const box = cart.boxes.find((b) => b.id === editId);
+    if (box) {
+      return data(
+        {catalog, initial: box.box.selection, editingId: editId, filter},
+        {headers: {'Cache-Control': 'private, no-store'}},
+      );
+    }
+  }
+
+  let initial: BoxSelection = emptySelection(catalog);
+  const preset = params.get('preset');
+  if (isPresetKey(preset)) {
     initial = presetSelection(preset, catalog);
-  } else if (params.has('plan')) {
+  } else if (params.has('item')) {
+    if (!params.has('plan')) params.set('plan', catalog.plans[0]!.id);
     const parsed = parseBoxSelection(params, catalog);
-    initial = parsed.ok ? parsed.selection : readyMadeFor('dog', 'm', catalog);
-  } else {
-    const pet = params.get('pet') === 'cat' ? 'cat' : 'dog';
-    initial = readyMadeFor(pet, pet === 'dog' ? 'm' : null, catalog);
+    if (parsed.ok) initial = parsed.selection;
   }
-  return {catalog, initial};
-}
-
-function toParams(selection: BoxSelection) {
-  const params = new URLSearchParams({pet: selection.pet, plan: selection.planId});
-  if (selection.size) params.set('size', selection.size);
-  for (const item of selection.items) {
-    params.append('item', item);
-    const count = selection.qty?.[item] ?? 1;
-    if (count > 1) params.set(`qty.${item}`, String(count));
-  }
-  return params;
+  return {catalog, initial, editingId: null, filter};
 }
 
 export default function Build({loaderData}: Route.ComponentProps) {
-  const {catalog} = loaderData;
+  const {catalog, editingId, filter} = loaderData;
   const [selection, setSelection] = useState<BoxSelection>(loaderData.initial);
   const priced = useMemo(() => priceBox(selection, catalog), [selection, catalog]);
 
-  // A new link (such as the header's Dog box / Cat box) resets the builder.
+  // A new link (such as a ready-made box's Customise) resets the builder.
   useEffect(() => setSelection(loaderData.initial), [loaderData.initial]);
 
   // Keep the box in the address so a refresh or a shared link restores it.
@@ -70,18 +74,31 @@ export default function Build({loaderData}: Route.ComponentProps) {
       first.current = false;
       return;
     }
+    const params = selection.items.length ? selectionFields(selection) : new URLSearchParams();
+    if (editingId) params.set('edit', editingId);
     const url = new URL(window.location.href);
-    url.search = toParams(selection).toString();
+    url.search = params.toString();
     window.history.replaceState(window.history.state, '', url);
-  }, [selection]);
+  }, [selection, editingId]);
 
   return (
     <div className="build-page page-pad">
       <header className="build-head">
-        <h1>Build your box</h1>
-        <p>Start from our pick or an empty box. Take up to 3 of anything.</p>
+        <h1>{editingId ? 'Edit your box' : 'Build your box'}</h1>
+        <p>
+          {editingId
+            ? 'Change sizes, counts or items, then save.'
+            : 'Mix anything for your dog, your cat or both. Pick a size and take up to 3 of each.'}
+        </p>
       </header>
-      <BoxBuilder catalog={catalog} selection={selection} priced={priced} onChange={setSelection} />
+      <BoxBuilder
+        catalog={catalog}
+        selection={selection}
+        priced={priced}
+        onChange={setSelection}
+        editingId={editingId}
+        initialFilter={filter}
+      />
     </div>
   );
 }

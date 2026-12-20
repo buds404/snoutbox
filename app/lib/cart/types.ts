@@ -18,5 +18,7 @@ export type CartResult = {ok: true} | {ok: false; error: string};
 export interface CartService {
   get(): Promise<SnoutCart>;
   addBox(selection: BoxSelection): Promise<CartResult>;
+  /** Swaps a box in the cart for an edited version, keeping its place. */
+  replaceBox(boxId: string, selection: BoxSelection): Promise<CartResult>;
   removeBox(boxId: string): Promise<CartResult>;
 }
