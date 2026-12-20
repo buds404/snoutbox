@@ -3,8 +3,7 @@ import type {Route} from './+types/cart';
 import {boxName, formatCents, parseBoxSelection, SIZE_LABELS} from '~/lib/box';
 import {getCatalog} from '~/lib/catalog';
 import {getCart} from '~/lib/cart';
-import {Photo} from '~/components/Photo';
-import {PHOTOS} from '~/lib/photos';
+import {ProductTile} from '~/components/ProductTile';
 
 export type CartActionData = {ok: true} | {ok: false; error: string};
 
@@ -76,7 +75,7 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
         <div className="cart-empty">
           <p>Your cart is empty.</p>
           <p>
-            <Link className="button button-main" to="/#build">
+            <Link className="button button-main" to="/build">
               Build a box
             </Link>
           </p>
@@ -86,10 +85,6 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
           <ul className="cart-boxes">
             {cart.boxes.map(({id, box}) => (
               <li key={id} className="cart-box">
-                <Photo
-                  className="cart-photo"
-                  photo={box.selection.pet === 'cat' ? PHOTOS.catPick : PHOTOS.dogPick}
-                />
                 <div>
                   <h2>{boxName(box.selection)}</h2>
                   <p className="cart-meta">
@@ -99,7 +94,8 @@ export default function CartPage({loaderData, actionData}: Route.ComponentProps)
                   <ul className="cart-lines">
                     {box.lines.map(({item, variant, quantity}) => (
                       <li key={item.handle}>
-                        <span>
+                        <ProductTile item={item} className="mini" />
+                        <span className="cart-line-name">
                           {quantity > 1 ? `${quantity} × ` : ''}
                           {item.title}
                           <span className="item-detail"> {variant.detail}</span>

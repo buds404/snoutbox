@@ -23,7 +23,7 @@ export interface BoxItem {
   title: string;
   /** Short line under the title, such as the pack size. */
   detail: string;
-  /** Visual used by the box illustration. */
+  /** Key for the product image in app/lib/products.ts. */
   art: ItemArt;
   /** Variants keyed by dog size, or a single `one` variant. */
   variants: Partial<Record<DogSize | 'one', BoxVariant>>;

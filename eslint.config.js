@@ -128,6 +128,7 @@ export default [
     rules: {
       'jsx-a11y/control-has-associated-label': 'off',
       'jsx-a11y/label-has-for': 'off',
+      'jsx-a11y/label-has-associated-control': ['error', {assert: 'either', depth: 3}],
       'react/display-name': 'off',
       'react/no-array-index-key': 'warn',
       'react/prop-types': 'off',
